@@ -33,6 +33,13 @@ This site exists to be a verifiable artifact of the DevLoop. Therefore:
   `mctl_rollback_service`, `mctl_add_custom_domain`, `mctl_verify_domain`).
   DNS changes happen only through the Cloudflare MCP. No `kubectl`, no
   hand-edited gitops values.
+- One exception to the deployment rule: the Cloudflare Worker `portfolio-mcp`,
+  which serves `dmitriimashkov.com/mcp` (#231), is deployed and rolled back
+  only by the release-triggered workflow of this repository, running in the
+  protected `cloudflare-production` environment. Its routes stay
+  owner-managed and its token is scoped to that one Worker. This is not a
+  general permission to deploy Workers: any other Worker, route or zone
+  change needs its own decision here first.
 
 ## Issue contract
 
