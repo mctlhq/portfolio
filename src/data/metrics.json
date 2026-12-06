@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-11-29T10:01:33.990Z",
+  "generated_at": "2026-12-06T10:01:28.401Z",
   "sources": {
     "github": {
-      "collected_at": "2026-11-29T10:01:33.990Z",
+      "collected_at": "2026-12-06T10:01:28.401Z",
       "method": "gh api: repos of org mctlhq; commits and releases per repository via the REST API",
       "repos": 26,
-      "commits": 29504,
-      "releases": 1494,
+      "commits": 31608,
+      "releases": 1602,
       "per_repo": {
         "mctlhq/.github": {
-          "commits": 708,
+          "commits": 730,
           "releases": 1,
           "first_commit_at": "2026-03-15T20:36:29Z",
-          "last_commit_at": "2026-11-29T01:33:10Z"
+          "last_commit_at": "2026-12-05T19:49:28Z"
         },
         "mctlhq/bridge-step0-sandbox": {
           "commits": 7,
@@ -21,76 +21,76 @@
           "last_commit_at": "2026-11-06T21:24:29Z"
         },
         "mctlhq/mctl-academy": {
-          "commits": 1161,
-          "releases": 102,
+          "commits": 1462,
+          "releases": 132,
           "first_commit_at": "2026-08-05T23:46:59Z",
-          "last_commit_at": "2026-11-29T09:51:01Z"
+          "last_commit_at": "2026-12-06T02:13:08Z"
         },
         "mctlhq/mctl-agent": {
-          "commits": 508,
+          "commits": 510,
           "releases": 68,
           "first_commit_at": "2026-03-09T18:37:31Z",
-          "last_commit_at": "2026-11-24T12:16:42Z"
+          "last_commit_at": "2026-11-30T22:04:32Z"
         },
         "mctlhq/mctl-agents": {
-          "commits": 2234,
-          "releases": 174,
+          "commits": 2291,
+          "releases": 178,
           "first_commit_at": "2026-04-27T07:00:08Z",
-          "last_commit_at": "2026-11-29T00:50:30Z"
+          "last_commit_at": "2026-12-05T23:38:08Z"
         },
         "mctlhq/mctl-alice": {
-          "commits": 449,
-          "releases": 73,
+          "commits": 463,
+          "releases": 76,
           "first_commit_at": "2026-09-19T22:32:36Z",
-          "last_commit_at": "2026-11-29T01:03:05Z"
+          "last_commit_at": "2026-12-04T17:58:56Z"
         },
         "mctlhq/mctl-api": {
-          "commits": 2578,
-          "releases": 285,
+          "commits": 2790,
+          "releases": 296,
           "first_commit_at": "2026-03-10T21:50:00Z",
-          "last_commit_at": "2026-11-29T00:09:46Z"
+          "last_commit_at": "2026-12-05T18:04:56Z"
         },
         "mctlhq/mctl-claude-remote": {
-          "commits": 447,
+          "commits": 453,
           "releases": 73,
           "first_commit_at": "2026-05-21T06:51:11Z",
-          "last_commit_at": "2026-11-22T15:16:24Z"
+          "last_commit_at": "2026-12-04T17:01:48Z"
         },
         "mctlhq/mctl-coolify-mcp": {
-          "commits": 610,
-          "releases": 0,
+          "commits": 616,
+          "releases": 1,
           "first_commit_at": "2025-03-05T12:09:33Z",
-          "last_commit_at": "2026-11-23T06:39:46Z"
+          "last_commit_at": "2026-12-03T01:09:42Z"
         },
         "mctlhq/mctl-design": {
-          "commits": 423,
+          "commits": 428,
           "releases": 14,
           "first_commit_at": "2026-05-16T10:20:17Z",
-          "last_commit_at": "2026-11-25T20:53:49Z"
+          "last_commit_at": "2026-12-01T22:35:46Z"
         },
         "mctlhq/mctl-docs": {
-          "commits": 449,
-          "releases": 74,
+          "commits": 453,
+          "releases": 75,
           "first_commit_at": "2026-03-28T18:22:18Z",
-          "last_commit_at": "2026-11-22T13:57:31Z"
+          "last_commit_at": "2026-12-03T00:08:03Z"
         },
         "mctlhq/mctl-getmatch": {
-          "commits": 29,
-          "releases": 4,
+          "commits": 186,
+          "releases": 36,
           "first_commit_at": "2026-11-28T23:12:00Z",
-          "last_commit_at": "2026-11-29T09:36:53Z"
+          "last_commit_at": "2026-12-01T22:01:43Z"
         },
         "mctlhq/mctl-gitops": {
-          "commits": 13965,
+          "commits": 15034,
           "releases": 6,
           "first_commit_at": "2026-03-15T19:20:54Z",
-          "last_commit_at": "2026-11-29T10:01:03Z"
+          "last_commit_at": "2026-12-06T09:50:39Z"
         },
         "mctlhq/mctl-glovo": {
-          "commits": 220,
-          "releases": 12,
+          "commits": 241,
+          "releases": 16,
           "first_commit_at": "2026-11-14T17:22:01Z",
-          "last_commit_at": "2026-11-28T23:52:30Z"
+          "last_commit_at": "2026-12-01T19:20:53Z"
         },
         "mctlhq/mctl-loyalty": {
           "commits": 113,
@@ -123,16 +123,16 @@
           "last_commit_at": "2026-11-15T19:21:34Z"
         },
         "mctlhq/mctl-telegram": {
-          "commits": 3225,
-          "releases": 254,
+          "commits": 3432,
+          "releases": 272,
           "first_commit_at": "2026-05-12T23:24:46Z",
-          "last_commit_at": "2026-11-29T03:29:01Z"
+          "last_commit_at": "2026-12-05T23:01:46Z"
         },
         "mctlhq/mctl-web": {
-          "commits": 658,
-          "releases": 91,
+          "commits": 671,
+          "releases": 93,
           "first_commit_at": "2026-02-15T22:56:28Z",
-          "last_commit_at": "2026-11-28T21:36:04Z"
+          "last_commit_at": "2026-12-06T08:59:00Z"
         },
         "mctlhq/newton-mcp-gateway": {
           "commits": 62,
@@ -147,10 +147,10 @@
           "last_commit_at": "2026-11-21T17:21:48Z"
         },
         "mctlhq/portfolio": {
-          "commits": 376,
-          "releases": 61,
+          "commits": 380,
+          "releases": 62,
           "first_commit_at": "2026-09-10T22:43:00Z",
-          "last_commit_at": "2026-11-22T10:08:19Z"
+          "last_commit_at": "2026-11-29T10:08:03Z"
         },
         "mctlhq/projects-mcp": {
           "commits": 133,
@@ -159,18 +159,18 @@
           "last_commit_at": "2026-11-22T00:51:01Z"
         },
         "mctlhq/seerrsense": {
-          "commits": 264,
-          "releases": 39,
+          "commits": 268,
+          "releases": 40,
           "first_commit_at": "2026-09-06T20:49:34Z",
-          "last_commit_at": "2026-11-18T12:00:43Z"
+          "last_commit_at": "2026-12-03T00:08:10Z"
         }
       }
     },
     "mctl": {
-      "collected_at": "2026-11-29T10:01:33.990Z",
+      "collected_at": "2026-12-06T10:01:28.401Z",
       "method": "count of platform-gitops/services/*/*/values.yaml (the set mctl_list_services reads) and of platform-gitops/agents-state/*/proposals directories in mctlhq/mctl-gitops",
-      "services": 35,
-      "devloop_proposals": 1419,
+      "services": 38,
+      "devloop_proposals": 1526,
       "stale": false
     }
   }
