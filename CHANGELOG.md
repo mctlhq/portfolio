@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.62](https://github.com/mctlhq/portfolio/compare/0.1.61...0.1.62) (2026-12-06)
+
+
+### Bug Fixes
+
+* **metrics:** weekly snapshot 2026-12-06 ([5a0a15f](https://github.com/mctlhq/portfolio/commit/5a0a15f0ef25fe7a7529ddca0a993a161a17ee27))
+* **metrics:** weekly snapshot 2026-12-06 ([db5d4af](https://github.com/mctlhq/portfolio/commit/db5d4af5fc892ebd15397888f90ab8430379cf14))
+
 ## [0.1.61](https://github.com/mctlhq/portfolio/compare/0.1.60...0.1.61) (2026-11-29)
 
 
