@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.66](https://github.com/mctlhq/portfolio/compare/0.1.65...0.1.66) (2026-12-07)
+
+
+### Features
+
+* **agents:** issue-248-q29-close-the-open-review-findings-on-th ([f3ab16d](https://github.com/mctlhq/portfolio/commit/f3ab16dd6609221c6803c50fb45a218c1c2c8327))
+
+
+### Bug Fixes
+
+* **agents:** issue-248-q29-close-the-open-review-findings-on-th ([4222af0](https://github.com/mctlhq/portfolio/commit/4222af081c9bb4dd0a3c39894bc8a2f94d99c6d2))
+* **journal:** close cycle 238 ([5d3848e](https://github.com/mctlhq/portfolio/commit/5d3848edb13f13f1932a5686dc8c0e6301db5263))
+* **journal:** close cycle 238 ([6b8a9aa](https://github.com/mctlhq/portfolio/commit/6b8a9aac7007532223b7cf2f9c54c4343bb05f44))
+
 ## [0.1.65](https://github.com/mctlhq/portfolio/compare/0.1.64...0.1.65) (2026-12-07)
 
 
