@@ -6,6 +6,7 @@ import Details from '../components/Details.astro';
 import CycleDiagram from '../components/CycleDiagram.astro';
 import PlatformBlocks from '../components/PlatformBlocks.astro';
 import { ui } from '../i18n/ui';
+import { IDS } from '../lib/platform-ids.mjs';
 import { snapshotDate, type Metrics } from '../lib/metrics';
 import raw from '../data/metrics.json';
 
@@ -18,7 +19,7 @@ const date = snapshotDate(metrics.generated_at);
   description="The DevLoop in detail: an issue becomes a reviewed proposal, an agent pull request, an automated review gate, a release and a deployment."
 >
   <h1><Lang en={ui.navApproach.en} ru={ui.navApproach.ru} /></h1>
-  <p class="subline" id="approach-intro"><Lang en={ui.approachIntro.en} ru={ui.approachIntro.ru} /></p>
+  <p class="subline" id={IDS.intro}><Lang en={ui.approachIntro.en} ru={ui.approachIntro.ru} /></p>
 
   <figure class="cycle">
     <CycleDiagram />
@@ -30,7 +31,7 @@ const date = snapshotDate(metrics.generated_at);
 
   <PlatformBlocks />
 
-  <Details id="gates" summaryEn={ui.detailsGatesSummary.en} summaryRu={ui.detailsGatesSummary.ru} open>
+  <Details id={IDS.gates} summaryEn={ui.detailsGatesSummary.en} summaryRu={ui.detailsGatesSummary.ru} open>
     <ul class="l en">
       {ui.detailsGatesItems.en.map((item) => <li>{item}</li>)}
     </ul>
@@ -50,7 +51,7 @@ const date = snapshotDate(metrics.generated_at);
     </div>
   </Details>
 
-  <Details id="stack" summaryEn={ui.detailsStackSummary.en} summaryRu={ui.detailsStackSummary.ru}>
+  <Details id={IDS.stack} summaryEn={ui.detailsStackSummary.en} summaryRu={ui.detailsStackSummary.ru}>
     <ul class="l en">
       {ui.detailsStackItems.en.map((item) => <li>{item}</li>)}
     </ul>

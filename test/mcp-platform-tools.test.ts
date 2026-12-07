@@ -5,7 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Validator } from '@cfworker/json-schema';
 import { ui } from '../src/i18n/ui.ts';
-import { callTool, env, makeHandler, URL_MCP } from './support/mcp.ts';
+import { readFileSync } from 'node:fs';
+import { callTool, env, makeHandler, rpc, URL_MCP } from './support/mcp.ts';
 
 const SLUGS = ['mctl-api', 'mctl-gitops', 'mctl-agents', 'mctl-portal', 'mctl-design'];
 const NEW_TOOLS = ['portfolio_get_architecture', 'portfolio_get_devloop', 'portfolio_get_principles'];
@@ -91,4 +92,34 @@ test('new tools refuse a bad lang and an extra key', async () => {
       assert.ok(json.error || json.result?.isError, `${name} ${JSON.stringify(args)}`);
     }
   }
+});
+
+const ALL_TOOLS = [
+  'portfolio_overview', 'portfolio_list_projects', 'portfolio_get_project', 'portfolio_metrics',
+  'portfolio_get_architecture', 'portfolio_get_devloop', 'portfolio_get_principles',
+];
+
+test('every tool refuses an undeclared key named after an Object.prototype member', async () => {
+  const { handler } = await makeHandler();
+  for (const name of ALL_TOOLS) {
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      const base = name === 'portfolio_get_project' ? { slug: 'mctl-api' } : {};
+      const args = JSON.parse(JSON.stringify(base).replace(/}$/, `${Object.keys(base).length ? ',' : ''}"${key}":1}`));
+      assert.ok(Object.hasOwn(args, key), `${name} ${key} is an own key`);
+      const { json } = await callTool(handler, name, args);
+      assert.equal(json.result?.isError, true, `${name} ${key}`);
+      assert.ok(json.result.content[0].text.startsWith('MCP error -32602: '), `${name} ${key}`);
+    }
+  }
+});
+
+test('the architecture description count matches platform.json', async () => {
+  const platform = JSON.parse(readFileSync(new URL('../src/data/platform.json', import.meta.url), 'utf8'));
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const word = words[platform.architecture.components.length];
+  assert.ok(word, 'component count has a number word');
+  const { handler } = await makeHandler();
+  const { json } = await rpc(handler, { jsonrpc: '2.0', id: 5, method: 'tools/list' });
+  const tool = json.result.tools.find((t: any) => t.name === 'portfolio_get_architecture');
+  assert.ok(tool.description.includes(`the ${word} platform projects`), tool.description);
 });

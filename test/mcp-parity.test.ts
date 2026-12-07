@@ -49,6 +49,8 @@ const cases: Case[] = [
   { name: 'unknown tool', body: call('nope', {}) },
   { name: 'bad lang', body: call('portfolio_overview', { lang: 'de' }) },
   { name: 'extra property', body: call('portfolio_metrics', { x: 1 }) },
+  { name: 'extra constructor key', body: call('portfolio_metrics', { constructor: 1 }) },
+  { name: 'extra __proto__ key', body: call('portfolio_metrics', JSON.parse('{"__proto__":1}')) },
   { name: 'slug 65 chars', body: call('portfolio_get_project', { slug: 'a'.repeat(65) }) },
   { name: 'slug uppercase', body: call('portfolio_get_project', { slug: 'Mctl-Api' }) },
   { name: 'slug missing', body: call('portfolio_get_project', {}) },
@@ -65,9 +67,19 @@ const cases: Case[] = [
   { name: 'text/plain', body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { 'content-type': 'text/plain' } },
 ];
 
+test('the __proto__ case carries an own __proto__ key', () => {
+  const c = cases.find((x) => x.name === 'extra __proto__ key')!;
+  assert.ok(JSON.stringify(c.body).includes('"__proto__"'));
+});
+
 // Seven tools since #238 (and a longer `instructions` text, blanked below):
 // tools/list is covered by test/mcp-fixtures.test.ts instead.
-const EXEMPT = new Set(['tools/list', 'tools/list future header']);
+//
+// `extra __proto__ key` is a documented deviation since #248: the 0.1.63
+// handler (zod `.strict()`) let an own `__proto__` key through, the
+// dispatcher refuses it like any other unknown key. It is asserted on its
+// own below instead of being compared with the baseline.
+const EXEMPT = new Set(['tools/list', 'tools/list future header', 'extra __proto__ key']);
 const isExempt = (c: Case) => EXEMPT.has(c.name);
 const blankInstructions = (r: any) =>
   r?.result?.instructions === undefined ? r : { ...r, result: { ...r.result, instructions: '' } };
@@ -105,6 +117,21 @@ test('the dispatcher answers like the 0.1.63 handler', async () => {
       }
     });
   }
+});
+
+test('an own __proto__ key is refused, unlike in the 0.1.63 handler', async () => {
+  const { handler, baseline } = await both();
+  const c = cases.find((x) => x.name === 'extra __proto__ key')!;
+  const a = await ask(baseline, c);
+  const b = await ask(handler, c);
+  assert.equal(a.json.result.isError, undefined, 'the baseline accepts it');
+  assert.equal(b.res.status, 200);
+  assert.equal(b.json.result.isError, true);
+  assert.ok(b.json.result.content[0].text.startsWith('MCP error -32602: '));
+  // The same refusal as for any other unknown key.
+  const other = await ask(handler, cases.find((x) => x.name === 'extra property')!);
+  assert.equal(other.json.result.isError, true);
+  assert.ok(other.json.result.content[0].text.startsWith('MCP error -32602: '));
 });
 
 test('successful bodies are byte-identical text (single requests)', async () => {

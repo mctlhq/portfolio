@@ -45,6 +45,7 @@ const slugs = platform.architecture.components;
           {[c.from, c.to].map((end, n) => (
             <>
               {n === 1 && <span aria-hidden="true"> → </span>}
+              {n === 1 && <span class="visually-hidden"><Lang en={ui.connectionDirection.en} ru={ui.connectionDirection.ru} /> </span>}
               <span data-field={n === 0 ? 'from' : 'to'}>
                 {slugs.includes(end) ? (
                   <a href={`/work/#${end}`}>{end}</a>

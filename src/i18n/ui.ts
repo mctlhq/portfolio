@@ -290,6 +290,7 @@ export const ui = {
   gateMark: { en: 'gate', ru: 'контрольная точка' },
   nodeCluster: { en: 'cluster', ru: 'кластер' },
   nodeSite: { en: 'this site', ru: 'этот сайт' },
+  connectionDirection: { en: 'leads to', ru: 'ведёт к узлу:' },
 
   detailsGatesSummary: { en: 'Gates', ru: 'Контрольные точки' },
   detailsGatesItems: {
