@@ -363,6 +363,31 @@ pre,
   margin-block-end: var(--mctl-space-2);
 }
 
+/* Approach page: the two sections rendered from src/data/platform.json. */
+.platform-block {
+  border-top: 1px solid var(--surface-line);
+  padding-block: var(--mctl-space-3);
+}
+.platform-block ol,
+.platform-block ul {
+  margin: 0;
+  padding-inline-start: var(--mctl-space-5);
+}
+.platform-block li {
+  margin-block-end: var(--mctl-space-3);
+}
+.platform-block .step-name {
+  font-weight: var(--mctl-typography-font-weight-bold);
+}
+.platform-block .step-tag {
+  margin-inline: var(--mctl-space-2);
+  color: var(--surface-fg-muted);
+}
+.platform-block .step-record,
+.platform-block .connection-text {
+  display: block;
+}
+
 /* Identity, capability and contact sections (home page, issue #98, Q15):
  * the same top-border-plus-block-padding rhythm .block already uses, so the
  * new always-visible sections read as siblings of the two remaining

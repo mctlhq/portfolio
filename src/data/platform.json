@@ -1,0 +1,159 @@
+{
+  "devloop": {
+    "steps": [
+      {
+        "key": "issue",
+        "gate": false,
+        "actor": "human",
+        "record": {
+          "en": "A GitHub issue with goal, files, acceptance criteria and out-of-scope list.",
+          "ru": "Issue на GitHub с целью, файлами, критериями приёмки и списком того, что вне рамок."
+        }
+      },
+      {
+        "key": "investigate",
+        "gate": false,
+        "actor": "agent",
+        "actor_name": "investigator",
+        "record": {
+          "en": "Nothing in the repository: it reads the issue and a read-only clone of the repository.",
+          "ru": "Ничего в репозитории: он читает issue и клон репозитория, доступный только для чтения."
+        }
+      },
+      {
+        "key": "proposal",
+        "gate": false,
+        "actor": "agent",
+        "actor_name": "investigator",
+        "record": {
+          "en": "Requirements, design and tasks, committed to mctl-gitops as git state.",
+          "ru": "Требования, дизайн и задачи, закоммиченные в mctl-gitops как состояние в git."
+        }
+      },
+      {
+        "key": "approve",
+        "gate": true,
+        "actor": "human",
+        "record": {
+          "en": "A decision on the DevLoop decide page, delivered to the workflow as a durable signal.",
+          "ru": "Решение на странице решений DevLoop, доставленное в воркфлоу устойчивым сигналом."
+        }
+      },
+      {
+        "key": "implement",
+        "gate": false,
+        "actor": "agent",
+        "actor_name": "implementer",
+        "record": {
+          "en": "A pull request written from the approved proposal only.",
+          "ru": "Pull request, написанный только по одобренному предложению."
+        }
+      },
+      {
+        "key": "review-gate",
+        "gate": true,
+        "actor": "automation",
+        "record": {
+          "en": "The reviewer's verdict on the pull request head.",
+          "ru": "Вердикт ревьюера по последнему коммиту pull request."
+        }
+      },
+      {
+        "key": "shepherd-merge",
+        "gate": false,
+        "actor": "agent",
+        "actor_name": "shepherd",
+        "record": {
+          "en": "A merge commit on main.",
+          "ru": "Merge-коммит в main."
+        }
+      },
+      {
+        "key": "release",
+        "gate": false,
+        "actor": "automation",
+        "record": {
+          "en": "A release-please release and tag.",
+          "ru": "Релиз и тег от release-please."
+        }
+      },
+      {
+        "key": "deploy",
+        "gate": false,
+        "actor": "automation",
+        "record": {
+          "en": "A commit to mctl-gitops by its release-deploy workflow, dispatched from the release, then an ArgoCD sync.",
+          "ru": "Коммит в mctl-gitops от его воркфлоу release-deploy, запущенного релизом, затем синхронизация ArgoCD."
+        }
+      },
+      {
+        "key": "monitor",
+        "gate": false,
+        "actor": "automation",
+        "record": {
+          "en": "Evidence that the new version is deployed; the journal records deployed_at only when that evidence exists.",
+          "ru": "Подтверждение, что новая версия развёрнута; журнал записывает deployed_at только при наличии такого подтверждения."
+        }
+      }
+    ]
+  },
+  "architecture": {
+    "components": [
+      "mctl-api",
+      "mctl-gitops",
+      "mctl-agents",
+      "mctl-portal",
+      "mctl-design"
+    ],
+    "connections": [
+      {
+        "from": "mctl-api",
+        "to": "mctl-agents",
+        "text": {
+          "en": "Starts DevLoop workflows and carries the human approval into them.",
+          "ru": "Запускает воркфлоу DevLoop и доставляет в них решение человека."
+        }
+      },
+      {
+        "from": "mctl-agents",
+        "to": "mctl-gitops",
+        "text": {
+          "en": "Stores proposals and their status as git state.",
+          "ru": "Хранит предложения и их статус как состояние в git."
+        }
+      },
+      {
+        "from": "mctl-api",
+        "to": "mctl-gitops",
+        "text": {
+          "en": "Its writes submit Argo Workflows that commit here; they never touch the cluster directly.",
+          "ru": "Его операции записи запускают Argo Workflows, которые коммитят сюда; напрямую в кластер они не пишут."
+        }
+      },
+      {
+        "from": "mctl-gitops",
+        "to": "cluster",
+        "text": {
+          "en": "ArgoCD applies the repository to k3s and self-heals drift.",
+          "ru": "ArgoCD применяет репозиторий к k3s и сам исправляет дрейф."
+        }
+      },
+      {
+        "from": "mctl-portal",
+        "to": "cluster",
+        "text": {
+          "en": "Shows live Kubernetes resources per tenant.",
+          "ru": "Показывает живые ресурсы Kubernetes по каждому тенанту."
+        }
+      },
+      {
+        "from": "mctl-design",
+        "to": "site",
+        "text": {
+          "en": "The site vendors a fixed version of the design system.",
+          "ru": "Сайт включает при сборке фиксированную версию дизайн-системы."
+        }
+      }
+    ]
+  }
+}

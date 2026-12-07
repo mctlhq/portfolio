@@ -1,0 +1,62 @@
+---
+// The two sections /approach/ renders from src/data/platform.json, the same
+// file the MCP catalog reads. Ids come from the helpers the
+// catalog uses for source_url, so a URL the MCP returns cannot miss its
+// target. Plain markup: no script.
+import Lang from '../i18n/Lang.astro';
+import { ui } from '../i18n/ui';
+import platform from '../data/platform.json';
+import { connectionId, IDS, stepId } from '../lib/platform-ids.mjs';
+
+const actorLabel = {
+  human: ui.actorHuman,
+  agent: ui.actorAgent,
+  automation: ui.actorAutomation,
+};
+const nodeLabel = { cluster: ui.nodeCluster, site: ui.nodeSite };
+const slugs = platform.architecture.components;
+---
+
+<section id={IDS.devloop} class="platform-block" aria-labelledby={`${IDS.devloop}-title`}>
+  <h2 id={`${IDS.devloop}-title`}><Lang en={ui.devloopStepsHeading.en} ru={ui.devloopStepsHeading.ru} /></h2>
+  <p><Lang en={ui.devloopStepsLead.en} ru={ui.devloopStepsLead.ru} /></p>
+  <ol class="devloop-steps">
+    {platform.devloop.steps.map((step, i) => (
+      <li id={stepId(step.key)} data-step={step.key}>
+        <span class="step-name" data-field="name"><Lang en={ui.cycleNodes.en[i]} ru={ui.cycleNodes.ru[i]} /></span>
+        {step.gate && (
+          <span class="step-tag" data-field="gate"><Lang en={ui.gateMark.en} ru={ui.gateMark.ru} /></span>
+        )}
+        <span class="step-tag" data-field="actor"><Lang en={actorLabel[step.actor].en} ru={actorLabel[step.actor].ru} /></span>
+        {step.actor_name && <code data-field="actor_name">{step.actor_name}</code>}
+        <span class="step-record" data-field="record"><Lang en={step.record.en} ru={step.record.ru} /></span>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<section id={IDS.architecture} class="platform-block" aria-labelledby={`${IDS.architecture}-title`}>
+  <h2 id={`${IDS.architecture}-title`}><Lang en={ui.architectureHeading.en} ru={ui.architectureHeading.ru} /></h2>
+  <p><Lang en={ui.architectureLead.en} ru={ui.architectureLead.ru} /></p>
+  <ul class="connections">
+    {platform.architecture.connections.map((c) => (
+      <li id={connectionId(c)} data-from={c.from} data-to={c.to}>
+        <span class="connection-ends">
+          {[c.from, c.to].map((end, n) => (
+            <>
+              {n === 1 && <span aria-hidden="true"> → </span>}
+              <span data-field={n === 0 ? 'from' : 'to'}>
+                {slugs.includes(end) ? (
+                  <a href={`/work/#${end}`}>{end}</a>
+                ) : (
+                  <Lang en={nodeLabel[end].en} ru={nodeLabel[end].ru} />
+                )}
+              </span>
+            </>
+          ))}
+        </span>
+        <span class="connection-text" data-field="text"><Lang en={c.text.en} ru={c.text.ru} /></span>
+      </li>
+    ))}
+  </ul>
+</section>

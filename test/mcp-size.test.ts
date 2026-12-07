@@ -9,6 +9,9 @@ test('every result is at most 65536 bytes', async () => {
   const calls: [string, any][] = [];
   for (const lang of ['en', 'ru']) {
     calls.push(['portfolio_overview', { lang }]);
+    for (const t of ['portfolio_get_architecture', 'portfolio_get_devloop', 'portfolio_get_principles']) {
+      calls.push([t, { lang }]);
+    }
     calls.push(['portfolio_list_projects', { lang }]);
     for (const group of ['platform', 'product']) calls.push(['portfolio_list_projects', { lang, group }]);
     for (const slug of EXPECTED_SLUGS) calls.push(['portfolio_get_project', { slug, lang }]);

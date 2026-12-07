@@ -131,3 +131,8 @@ test('site.css carries the diagram variant breakpoint and fluid sizing rule', ()
   assert.match(css, /\.cycle-svg\s*\{[^}]*width:\s*100%[^}]*height:\s*auto/s);
   assert.match(css, /\.cycle-node\.is-gate\s*rect\s*\{[^}]*var\(--accent\)/s);
 });
+
+test('CycleDiagram.astro takes its gate flags from platform.json, not a literal array', () => {
+  assert.doesNotMatch(diagram, /GATE\s*=\s*\[/);
+  assert.match(diagram, /import\s+platform\s+from\s+['"]\.\.\/data\/platform\.json['"]/);
+});
