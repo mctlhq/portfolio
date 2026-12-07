@@ -46,7 +46,7 @@ const GROUPS = ['platform', 'product'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Strict input check shared by the four tools: arguments are an object with
+ * Strict input check shared by the seven tools: arguments are an object with
  * only the declared keys; `lang` and `group` are enums, `slug` a short slug.
  * Returns a message, or null when the input is valid.
  * @param {unknown} args
@@ -55,7 +55,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 function check(args, allowed) {
   if (!isObject(args)) return 'expected object';
   for (const key of Object.keys(args)) {
-    if (!allowed[key]) return `unrecognized key "${key}"`;
+    if (!Object.hasOwn(allowed, key)) return `unrecognized key "${key}"`;
   }
   if (allowed.lang && args.lang !== undefined && !LANGS.includes(args.lang)) return 'invalid lang';
   if (allowed.group && args.group !== undefined && !GROUPS.includes(args.group)) return 'invalid group';

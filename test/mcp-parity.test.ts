@@ -49,6 +49,8 @@ const cases: Case[] = [
   { name: 'unknown tool', body: call('nope', {}) },
   { name: 'bad lang', body: call('portfolio_overview', { lang: 'de' }) },
   { name: 'extra property', body: call('portfolio_metrics', { x: 1 }) },
+  { name: 'extra constructor key', body: call('portfolio_metrics', { constructor: 1 }) },
+  { name: 'extra __proto__ key', body: call('portfolio_metrics', JSON.parse('{"__proto__":1}')) },
   { name: 'slug 65 chars', body: call('portfolio_get_project', { slug: 'a'.repeat(65) }) },
   { name: 'slug uppercase', body: call('portfolio_get_project', { slug: 'Mctl-Api' }) },
   { name: 'slug missing', body: call('portfolio_get_project', {}) },
@@ -64,6 +66,11 @@ const cases: Case[] = [
   { name: 'missing accept', body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { accept: 'application/json' } },
   { name: 'text/plain', body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { 'content-type': 'text/plain' } },
 ];
+
+test('the __proto__ case carries an own __proto__ key', () => {
+  const c = cases.find((x) => x.name === 'extra __proto__ key')!;
+  assert.ok(JSON.stringify(c.body).includes('"__proto__"'));
+});
 
 // Seven tools since #238 (and a longer `instructions` text, blanked below):
 // tools/list is covered by test/mcp-fixtures.test.ts instead.
