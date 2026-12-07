@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.63](https://github.com/mctlhq/portfolio/compare/0.1.62...0.1.63) (2026-12-07)
+
+
+### Features
+
+* **agents:** issue-231-q26-public-read-only-mcp-endpoint-at-dmi ([e65bdf3](https://github.com/mctlhq/portfolio/commit/e65bdf3386c1e53dd873462f06c9873ce8436cee))
+* **agents:** issue-231-q26-public-read-only-mcp-endpoint-at-dmi ([fb3dbad](https://github.com/mctlhq/portfolio/commit/fb3dbad8829a65e4622f840d9cd795107299067c))
+
+
+### Documentation
+
+* **agents:** allow the portfolio-mcp Worker deploy as the one exception ([978abad](https://github.com/mctlhq/portfolio/commit/978abadb1d680a86b5991319cc1837b658554e05))
+* **agents:** allow the portfolio-mcp Worker deploy as the one exception ([8a57587](https://github.com/mctlhq/portfolio/commit/8a575873593d8a031e74b933cf49841c20c81ac5))
+
 ## [0.1.62](https://github.com/mctlhq/portfolio/compare/0.1.61...0.1.62) (2026-12-06)
 
 
