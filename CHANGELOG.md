@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.65](https://github.com/mctlhq/portfolio/compare/0.1.64...0.1.65) (2026-12-07)
+
+
+### Features
+
+* **agents:** issue-238-q28-the-mcp-answers-how-the-platform-is ([91e66c4](https://github.com/mctlhq/portfolio/commit/91e66c46cfe23573b3ff96dbc8005afaff180fb0))
+* **agents:** issue-238-q28-the-mcp-answers-how-the-platform-is ([7084b98](https://github.com/mctlhq/portfolio/commit/7084b9884a8adc4c796e054dd14f1c825f5511c5))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 237 ([ccb4fb4](https://github.com/mctlhq/portfolio/commit/ccb4fb4d2177db6a5695645ef305a15cb8be4523))
+* **journal:** close cycle 237 ([63728e2](https://github.com/mctlhq/portfolio/commit/63728e2a291151acbfb0013071966b6fe0b9efce))
+
 ## [0.1.64](https://github.com/mctlhq/portfolio/compare/0.1.63...0.1.64) (2026-12-07)
 
 
