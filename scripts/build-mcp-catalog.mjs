@@ -9,16 +9,27 @@
 // output, so two generations of the same commit are byte-identical. The
 // digest is the lowercase hex SHA-256 of `text` and is not inside it.
 //
-// CLI: writes public/mcp-catalog.json (exactly `text`) and
-// worker/generated/catalog.mjs (CATALOG_JSON, CONTENT_DIGEST). Both outputs
-// are gitignored. `--public-dir` and `--worker-dir` override the targets.
+//   buildProtocol() -> { text }
+//
+// buildProtocol runs the real MCP SDK once, in Node, against the zod schemas
+// in scripts/mcp-tool-schemas.mjs and records what it answers to initialize
+// and tools/list, so the Worker's request path needs neither (issue #237).
+//
+// CLI: writes public/mcp-catalog.json (exactly `text`),
+// worker/generated/catalog.mjs (CATALOG_JSON, CONTENT_DIGEST) and
+// worker/generated/protocol.mjs. All outputs are gitignored. `--public-dir` and `--worker-dir` override the targets.
 
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/sdk/types.js';
 import { parse as parseYaml } from 'yaml';
+import { INSTRUCTIONS, SERVER_NAME } from '../worker/tools.mjs';
+import { registerToolDefinitions } from './mcp-tool-schemas.mjs';
 
 const SITE = 'https://dmitriimashkov.com';
 const GROUP_ORDER = ['platform', 'product'];
@@ -174,6 +185,54 @@ export function workerModule({ text, digest }) {
   return `export const CATALOG_JSON = ${JSON.stringify(text)};\nexport const CONTENT_DIGEST = ${JSON.stringify(digest)};\n`;
 }
 
+async function sdkResult(server, id, method, params) {
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    const res = await transport.handleRequest(
+      new Request('https://build.invalid/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': LATEST_PROTOCOL_VERSION,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) }),
+      }),
+    );
+    const json = await res.json();
+    if (!json.result) fail('protocol', `${method} answered ${JSON.stringify(json)}`);
+    return json.result;
+  } finally {
+    await transport.close();
+  }
+}
+
+export async function buildProtocol() {
+  const server = () => {
+    const s = new McpServer({ name: SERVER_NAME, version: '0.0.0' }, { instructions: INSTRUCTIONS });
+    registerToolDefinitions(s);
+    return s;
+  };
+  const list = await sdkResult(server(), 2, 'tools/list');
+  const init = await sdkResult(server(), 1, 'initialize', {
+    protocolVersion: LATEST_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'build', version: '0' },
+  });
+  const text = [
+    `export const TOOLS_LIST_RESULT = ${JSON.stringify(JSON.stringify(list))};`,
+    `export const INIT_CAPABILITIES = ${JSON.stringify(JSON.stringify(init.capabilities))};`,
+    `export const SERVER_NAME = ${JSON.stringify(init.serverInfo.name)};`,
+    `export const INSTRUCTIONS = ${JSON.stringify(init.instructions)};`,
+    `export const TOOL_NAMES = ${JSON.stringify(list.tools.map((t) => t.name))};`,
+    `export const SUPPORTED_PROTOCOL_VERSIONS = ${JSON.stringify(SUPPORTED_PROTOCOL_VERSIONS)};`,
+    `export const LATEST_PROTOCOL_VERSION = ${JSON.stringify(LATEST_PROTOCOL_VERSION)};`,
+    '',
+  ].join('\n');
+  return { text };
+}
+
 async function main() {
   const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
   const args = process.argv.slice(2);
@@ -188,6 +247,7 @@ async function main() {
   await mkdir(workerDir, { recursive: true });
   await writeFile(path.join(publicDir, 'mcp-catalog.json'), built.text, 'utf8');
   await writeFile(path.join(workerDir, 'catalog.mjs'), workerModule(built), 'utf8');
+  await writeFile(path.join(workerDir, 'protocol.mjs'), (await buildProtocol()).text, 'utf8');
   console.log(`build-mcp-catalog: ${built.text.length} chars, sha256 ${built.digest}`);
 }
 

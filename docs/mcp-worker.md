@@ -63,3 +63,38 @@ The Workers Rate Limiting binding (60 requests per 60 seconds per client
 address) is approximate and counted per Cloudflare location. It is an abuse
 brake, not a strict global quota. The design relies on the Workers Free limits
 of 100,000 requests per day and 10 ms of CPU per invocation.
+
+## Reading CPU time after a deploy
+
+The Workers Free plan allows 10 ms of CPU per invocation (ADR-0007). After a
+release, send traffic for at least ten minutes, then read CPU time for the new
+version from the Cloudflare GraphQL Analytics API
+(`https://api.cloudflare.com/client/v4/graphql`) with a token that has
+`Account Analytics: Read`. The version id is the one the upload step printed.
+
+```graphql
+query WorkerCpu($accountTag: string!, $version: string!, $since: Time!, $until: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
+      workersInvocationsAdaptive(
+        limit: 10
+        filter: {
+          scriptName: "portfolio-mcp"
+          scriptVersion: $version
+          datetime_geq: $since
+          datetime_leq: $until
+        }
+      ) {
+        dimensions { scriptVersion }
+        sum { requests errors }
+        quantiles { cpuTimeP50 cpuTimeP90 cpuTimeP99 }
+      }
+    }
+  }
+}
+```
+
+`cpuTimeP*` are in microseconds: 10 ms is 10000. The goal is met when
+`cpuTimeP99` stays under 10000 over at least 200 requests. A cold isolate is
+the expensive case, so spread the requests out rather than sending them in one
+burst.

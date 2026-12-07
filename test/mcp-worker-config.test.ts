@@ -37,8 +37,13 @@ test('no outbound fetch call under worker/', () => {
   assert.deepEqual(hits, ['index.mjs: async fetch(request, env) {']);
 });
 
-test('index.mjs uses the CfWorker JSON Schema validator', () => {
-  const src = readFileSync(`${WORKER}/index.mjs`, 'utf8');
-  assert.match(src, /import \{ CfWorkerJsonSchemaValidator \} from/);
-  assert.match(src, /jsonSchemaValidator: new CfWorkerJsonSchemaValidator\(\)/);
+test('the request path imports no SDK, zod or JSON Schema library', () => {
+  for (const file of sources(WORKER)) {
+    const src = readFileSync(file, 'utf8');
+    assert.doesNotMatch(
+      src,
+      /(?:from\s+|import\s*\(?\s*)['"](?:zod|@modelcontextprotocol\/sdk|@cfworker\/json-schema)/,
+      path.basename(file),
+    );
+  }
 });
