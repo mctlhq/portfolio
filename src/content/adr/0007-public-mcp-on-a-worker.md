@@ -55,6 +55,12 @@ The Workers Rate Limiting binding is approximate and is counted per Cloudflare l
 
 The design relies on the Workers Free limits: 100,000 requests per day and 10 ms of CPU per invocation.
 
+Measured on 2026-12-07 for release 0.1.63 (Worker version `8724efa5`, 91 requests, no errors), CPU time per invocation was P50 2.9 ms, P75 3.4 ms, P90 10.6 ms and P99 19.8 ms: about one request in ten was over the limit. A warm request cost 0.5 to 0.75 ms; the first request in a fresh process cost 31 to 35 ms whatever the method, because the handler built the MCP SDK server, a JSON Schema validator, a transport and four zod-described tools on every request and converted the schemas to JSON Schema for `tools/list`. The bundle was 942.87 KiB.
+
+Issue #237 moved that work to build time. The SDK, run once by `scripts/build-mcp-catalog.mjs`, records the `initialize` and `tools/list` results, and a small dispatcher answers requests without the SDK or zod. The bundle is now 39.19 KiB. In the cold-start test, one request in a fresh process costs 5.3 to 7.7 ms against 40.3 to 43.4 ms for the 0.1.63 handler (medians of five processes per method), measured in the same run on an 8-core Linux x64 sandbox.
+
+The rule that follows: the Worker's request path carries no dependency whose cold cost has not been measured. Adding one needs a cold-start measurement in `test/mcp-cold-start.test.ts` first.
+
 </div>
 
 <div class="l ru" lang="ru">
@@ -64,6 +70,12 @@ The design relies on the Workers Free limits: 100,000 requests per day and 10 ms
 Привязка Workers Rate Limiting приблизительна и считается отдельно по каждой локации Cloudflare. Это тормоз от злоупотреблений, а не строгая глобальная квота.
 
 Проект опирается на лимиты Workers Free: 100 000 запросов в сутки и 10 мс процессорного времени на вызов.
+
+7 декабря 2026 года для релиза 0.1.63 (версия Worker'а `8724efa5`, 91 запрос, без ошибок) процессорное время на вызов составило P50 2,9 мс, P75 3,4 мс, P90 10,6 мс и P99 19,8 мс: примерно каждый десятый запрос выходил за лимит. Тёплый запрос стоил от 0,5 до 0,75 мс; первый запрос в новом процессе — от 31 до 35 мс при любом методе, потому что обработчик на каждый запрос создавал сервер MCP SDK, валидатор JSON Schema, транспорт и четыре инструмента со схемами zod и переводил эти схемы в JSON Schema для `tools/list`. Бандл весил 942,87 КиБ.
+
+Issue #237 перенёс эту работу на этап сборки. SDK один раз запускается в `scripts/build-mcp-catalog.mjs` и записывает результаты `initialize` и `tools/list`, а запросы обслуживает небольшой диспетчер без SDK и zod. Бандл теперь весит 39,19 КиБ. В тесте холодного старта один запрос в новом процессе стоит от 5,3 до 7,7 мс против 40,3–43,4 мс у обработчика 0.1.63 (медианы по пяти процессам на метод), измерено в одном прогоне на 8-ядерной Linux x64 песочнице.
+
+Правило, которое из этого следует: на пути запроса Worker'а нет зависимостей, чья стоимость холодного старта не измерена. Чтобы добавить такую зависимость, сначала нужно измерение холодного старта в `test/mcp-cold-start.test.ts`.
 
 </div>
 

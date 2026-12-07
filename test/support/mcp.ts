@@ -10,7 +10,18 @@ export const URL_MCP = 'https://dmitriimashkov.com/mcp';
 
 export async function makeHandler(root: string = ROOT) {
   const built = await buildCatalog({ root });
-  return { handler: createHandler({ catalogJson: built.text, contentDigest: built.digest }), built };
+  const rawHandler = createHandler({ catalogJson: built.text, contentDigest: built.digest });
+  // The Cloudflare edge always sets CF-Connecting-IP; mirror it unless the
+  // test names its own address.
+  const handler = {
+    fetch(req: Request, e: unknown) {
+      if (req.headers.get('cf-connecting-ip')) return rawHandler.fetch(req, e);
+      const headers = new Headers(req.headers);
+      headers.set('cf-connecting-ip', '192.0.2.1');
+      return rawHandler.fetch(new Request(req, { headers, duplex: 'half' } as RequestInit), e);
+    },
+  };
+  return { handler, rawHandler, built };
 }
 
 export function env(success = true) {

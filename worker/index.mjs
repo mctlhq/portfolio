@@ -1,13 +1,11 @@
 // Public, read-only, stateless MCP endpoint for dmitriimashkov.com/mcp
 // (issue #231, ADR-0007). Guard order: host and path, method, credentials,
-// Origin, rate limit, bounded read, JSON parse, then the SDK transport.
+// Origin, client address, rate limit, bounded read, JSON parse, then the
+// JSON-RPC dispatcher (worker/dispatch.mjs); no SDK on the request path.
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/cfworker';
 import { CATALOG_JSON, CONTENT_DIGEST } from './generated/catalog.mjs';
+import { dispatch } from './dispatch.mjs';
 import { MAX_BODY_BYTES, SITE_HOST, SITE_ORIGIN, readBounded, reject } from './guards.mjs';
-import { INSTRUCTIONS, SERVER_NAME, registerPortfolioTools } from './tools.mjs';
 
 /** Drops anything that could make a response stateful. */
 function stripState(response) {
@@ -35,9 +33,12 @@ export function createHandler({ catalogJson, contentDigest }) {
       const origin = request.headers.get('origin');
       if (origin !== null && origin !== SITE_ORIGIN) return stripState(reject(403, 'origin_not_allowed'));
 
-      const { success } = await env.MCP_RATE_LIMITER.limit({
-        key: request.headers.get('cf-connecting-ip') ?? 'unknown',
-      });
+      // The Cloudflare edge always sets this header; without it there is no
+      // honest rate-limit key, so refuse instead of sharing one bucket.
+      const address = request.headers.get('cf-connecting-ip');
+      if (!address) return stripState(reject(400, 'client_address_required'));
+
+      const { success } = await env.MCP_RATE_LIMITER.limit({ key: address });
       if (!success) return stripState(reject(429, 'rate_limited'));
 
       const declared = Number(request.headers.get('content-length'));
@@ -53,19 +54,9 @@ export function createHandler({ catalogJson, contentDigest }) {
         return stripState(reject(400, 'invalid_json'));
       }
 
-      catalog ??= JSON.parse(catalogJson);
-      const server = new McpServer(
-        { name: SERVER_NAME, version: catalog.release },
-        { instructions: INSTRUCTIONS, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() },
+      return stripState(
+        dispatch(request, parsedBody, () => (catalog ??= JSON.parse(catalogJson)), contentDigest),
       );
-      registerPortfolioTools(server, catalog, contentDigest);
-      const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
-      try {
-        await server.connect(transport);
-        return stripState(await transport.handleRequest(request, { parsedBody }));
-      } finally {
-        await transport.close();
-      }
     },
   };
 }

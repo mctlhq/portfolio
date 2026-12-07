@@ -31,6 +31,9 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
 
+      - name: Worker bundle is at most 150 KiB
+        run: node scripts/check-worker-bundle.mjs "$RUNNER_TEMP/worker-bundle"
+
       - name: Vendored tree matches the commit
         # F2: public/styles is dropped from this pathspec -- .gitignore
         # lists /public/styles/ as generated output, so it is never

@@ -1,8 +1,9 @@
 // The four read-only tools. Every payload is built from the generated catalog
 // (scripts/build-mcp-catalog.mjs), so the Worker adds no prose of its own.
+// No schema library on the request path (issue #237): the zod definitions
+// live in scripts/mcp-tool-schemas.mjs and run once at build time.
 
-import * as z from 'zod';
-import { READ_ONLY, ok, typedError } from './result.mjs';
+import { ok, typedError } from './result.mjs';
 
 export const SERVER_NAME = 'dmitriimashkov-portfolio';
 
@@ -29,50 +30,51 @@ export const DESCRIPTIONS = {
     'The numbers shown on the site, each with its source, the method that produced it and the time it was measured.',
 };
 
-const lang = z.enum(['en', 'ru']).optional();
-const group = z.enum(['platform', 'product']);
+const LANGS = ['en', 'ru'];
+const GROUPS = ['platform', 'product'];
 
-const listItem = {
-  slug: z.string(),
-  name: z.string(),
-  group,
-  summary: z.string(),
-  stack: z.array(z.string()),
-  page_url: z.string(),
-};
-const link = z.object({ label: z.string(), url: z.string() });
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-export function registerPortfolioTools(server, catalog, digest) {
-  const pick = (pair, l) => pair[l ?? 'en'];
-  const summarise = (p, l) => ({
-    slug: p.slug,
-    name: pick(p.name, l),
-    group: p.group,
-    summary: pick(p.summary, l),
-    stack: p.stack[l ?? 'en'],
-    page_url: p.page_url,
-  });
+/**
+ * Strict input check shared by the four tools: arguments are an object with
+ * only the declared keys; `lang` and `group` are enums, `slug` a short slug.
+ * Returns a message, or null when the input is valid.
+ * @param {unknown} args
+ * @param {{ slug?: boolean, group?: boolean, lang?: boolean }} allowed
+ */
+function check(args, allowed) {
+  if (!isObject(args)) return 'expected object';
+  for (const key of Object.keys(args)) {
+    if (!allowed[key]) return `unrecognized key "${key}"`;
+  }
+  if (allowed.lang && args.lang !== undefined && !LANGS.includes(args.lang)) return 'invalid lang';
+  if (allowed.group && args.group !== undefined && !GROUPS.includes(args.group)) return 'invalid group';
+  if (allowed.slug) {
+    const { slug } = args;
+    if (typeof slug !== 'string') return 'slug: expected string';
+    if (slug.length > 64 || !/^[a-z0-9-]+$/.test(slug)) return 'invalid slug';
+  }
+  return null;
+}
 
-  server.registerTool(
-    'portfolio_overview',
-    {
-      description: DESCRIPTIONS.portfolio_overview,
-      inputSchema: z.object({ lang }).strict(),
-      outputSchema: z.object({
-        name: z.string(),
-        role: z.string(),
-        thesis: z.string(),
-        subline: z.string(),
-        site_url: z.string(),
-        pages: z.array(z.object({ title: z.string(), url: z.string() })),
-        mcp_url: z.string(),
-        llms_txt_url: z.string(),
-        release: z.string(),
-        content_digest: z.string(),
-      }),
-      annotations: READ_ONLY,
-    },
-    async ({ lang: l }) => {
+const pick = (pair, l) => pair[l ?? 'en'];
+const summarise = (p, l) => ({
+  slug: p.slug,
+  name: pick(p.name, l),
+  group: p.group,
+  summary: pick(p.summary, l),
+  stack: p.stack[l ?? 'en'],
+  page_url: p.page_url,
+});
+
+/**
+ * Tool name -> { validate(args) -> string | null, run(args, catalog, digest) }.
+ * Insertion order is the order tools/list reports.
+ */
+export const TOOLS = {
+  portfolio_overview: {
+    validate: (args) => check(args ?? {}, { lang: true }),
+    run: ({ lang: l } = {}, catalog, digest) => {
       const o = catalog.overview;
       return ok({
         name: pick(o.name, l),
@@ -87,39 +89,19 @@ export function registerPortfolioTools(server, catalog, digest) {
         content_digest: digest,
       });
     },
-  );
+  },
 
-  server.registerTool(
-    'portfolio_list_projects',
-    {
-      description: DESCRIPTIONS.portfolio_list_projects,
-      inputSchema: z.object({ lang, group: group.optional() }).strict(),
-      outputSchema: z.object({ projects: z.array(z.object(listItem)) }),
-      annotations: READ_ONLY,
-    },
-    async ({ lang: l, group: g }) =>
+  portfolio_list_projects: {
+    validate: (args) => check(args ?? {}, { lang: true, group: true }),
+    run: ({ lang: l, group: g } = {}, catalog) =>
       ok({
         projects: catalog.projects.filter((p) => !g || p.group === g).map((p) => summarise(p, l)),
       }),
-  );
+  },
 
-  server.registerTool(
-    'portfolio_get_project',
-    {
-      description: DESCRIPTIONS.portfolio_get_project,
-      inputSchema: z
-        .object({ slug: z.string().max(64).regex(/^[a-z0-9-]+$/), lang })
-        .strict(),
-      outputSchema: z.object({
-        ...listItem,
-        highlights: z.array(z.string()),
-        repo_url: z.string().optional(),
-        links: z.array(link),
-        private: z.boolean(),
-      }),
-      annotations: READ_ONLY,
-    },
-    async ({ slug, lang: l }) => {
+  portfolio_get_project: {
+    validate: (args) => check(args, { slug: true, lang: true }),
+    run: ({ slug, lang: l }, catalog) => {
       const p = catalog.projects.find((x) => x.slug === slug);
       if (!p) return typedError('not_found');
       const payload = {
@@ -131,32 +113,14 @@ export function registerPortfolioTools(server, catalog, digest) {
       if (p.repo_url) payload.repo_url = p.repo_url;
       return ok(payload);
     },
-  );
+  },
 
-  server.registerTool(
-    'portfolio_metrics',
-    {
-      description: DESCRIPTIONS.portfolio_metrics,
-      inputSchema: z.object({}).strict(),
-      outputSchema: z.object({
-        metrics: z.array(
-          z.object({
-            key: z.string(),
-            value: z.number().nullable(),
-            source: z.string(),
-            method: z.string(),
-            collected_at: z.string().nullable(),
-            stale: z.boolean().optional(),
-          }),
-        ),
-        snapshot_generated_at: z.string(),
-      }),
-      annotations: READ_ONLY,
-    },
-    async () =>
+  portfolio_metrics: {
+    validate: (args) => check(args ?? {}, {}),
+    run: (_args, catalog) =>
       ok({
         metrics: catalog.metrics.items,
         snapshot_generated_at: catalog.metrics.snapshot_generated_at,
       }),
-  );
-}
+  },
+};
