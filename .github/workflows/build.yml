@@ -24,6 +24,13 @@ jobs:
       # tree the link check needs.
       - run: npm run build
 
+      # Proves the MCP Worker bundles for workerd offline (no eval, no
+      # unbundleable node: import) before a release tries to deploy it.
+      - name: Worker bundles offline
+        run: npx wrangler deploy --dry-run --config worker/wrangler.json --outdir "$RUNNER_TEMP/worker-bundle"
+        env:
+          WRANGLER_SEND_METRICS: "false"
+
       - name: Vendored tree matches the commit
         # F2: public/styles is dropped from this pathspec -- .gitignore
         # lists /public/styles/ as generated output, so it is never

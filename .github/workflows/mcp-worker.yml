@@ -1,0 +1,146 @@
+name: mcp-worker
+
+# Deploys and rolls back the Cloudflare Worker portfolio-mcp, which serves
+# https://dmitriimashkov.com/mcp (issue #231, ADR-0007, AGENTS.md exception).
+# Only `wrangler versions upload` and `wrangler versions deploy` are used: they
+# never send a routes or subdomain request, so the routes stay owner-managed
+# and the Editor token scoped to this one Worker is enough.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version_id:
+        description: Worker version ID to roll back to (from `wrangler versions list` or a previous run)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-worker-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'release' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Generate the catalog
+        run: node scripts/build-mcp-catalog.mjs
+
+      - name: MCP tests
+        run: node --test test/mcp-*.test.ts
+
+      - name: Upload the Worker version
+        id: upload
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/wrangler-output.ndjson"
+          npx wrangler versions upload --config worker/wrangler.json --tag "$TAG" --message "release $TAG"
+          version_id="$(jq -r 'select(.type == "version-upload") | .version_id' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)"
+          if [ -z "$version_id" ] || [ "$version_id" = "null" ]; then
+            echo "::error::wrangler did not report a version id"
+            exit 1
+          fi
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "Uploaded Worker version $version_id for $TAG"
+
+      - name: Deploy the Worker version
+        env:
+          VERSION_ID: ${{ steps.upload.outputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler versions deploy "$VERSION_ID@100%" --config worker/wrangler.json -y
+
+      - name: Verify the Worker and the site agree
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          mcp=https://dmitriimashkov.com/mcp
+          hdr=(-H 'content-type: application/json' -H 'accept: application/json, text/event-stream')
+
+          worker_digest=""
+          for attempt in $(seq 1 10); do
+            curl -fsS "${hdr[@]}" -X POST "$mcp" \
+              -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-worker-verify","version":"0"}}}' >/dev/null || true
+            worker_digest="$(curl -fsS "${hdr[@]}" -H 'MCP-Protocol-Version: 2025-11-25' -X POST "$mcp" \
+              -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"portfolio_overview","arguments":{}}}' \
+              | jq -r '.result.structuredContent.content_digest // empty' || true)"
+            [ -n "$worker_digest" ] && break
+            sleep 12
+          done
+          if [ -z "$worker_digest" ]; then
+            echo "::error::the Worker did not answer portfolio_overview with a content_digest"
+            exit 1
+          fi
+
+          # The site rolls out in parallel through release-deploy; wait for it.
+          site_digest=""
+          for attempt in $(seq 1 60); do
+            site_digest="$(curl -fsS "https://dmitriimashkov.com/mcp-catalog.json?v=$TAG" | sha256sum | cut -d' ' -f1 || true)"
+            if [ "$site_digest" = "$worker_digest" ]; then
+              echo "Worker and site agree on $worker_digest"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Worker content_digest $worker_digest does not match the site's mcp-catalog.json digest $site_digest after 30 minutes"
+          exit 1
+
+  rollback:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 15
+    steps:
+      - name: Validate the version id
+        env:
+          VERSION_ID: ${{ inputs.version_id }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$VERSION_ID" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+            echo "::error::version_id is not a UUID"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Move 100% of traffic to the given version
+        env:
+          VERSION_ID: ${{ inputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler versions deploy "$VERSION_ID@100%" --config worker/wrangler.json -y
