@@ -65,6 +65,13 @@ const cases: Case[] = [
   { name: 'text/plain', body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { 'content-type': 'text/plain' } },
 ];
 
+// Seven tools since #238 (and a longer `instructions` text, blanked below):
+// tools/list is covered by test/mcp-fixtures.test.ts instead.
+const EXEMPT = new Set(['tools/list', 'tools/list future header']);
+const isExempt = (c: Case) => EXEMPT.has(c.name);
+const blankInstructions = (r: any) =>
+  r?.result?.instructions === undefined ? r : { ...r, result: { ...r.result, instructions: '' } };
+
 async function ask(h: any, c: Case) {
   const res: Response = await h.fetch(post(c.body, { ...HDR, ...(c.headers ?? {}) }), env());
   const text = await res.text();
@@ -73,7 +80,7 @@ async function ask(h: any, c: Case) {
 
 test('the dispatcher answers like the 0.1.63 handler', async () => {
   const { handler, baseline } = await both();
-  for (const c of cases) {
+  for (const c of cases.filter((x) => !isExempt(x))) {
     const a = await ask(baseline, c);
     const b = await ask(handler, c);
     assert.equal(b.res.status, a.res.status, `${c.name}: status`);
@@ -94,7 +101,7 @@ test('the dispatcher answers like the 0.1.63 handler', async () => {
           assert.deepEqual(rb.result, ra.result, `${c.name}: tool error`);
         }
       } else {
-        assert.equal(JSON.stringify(rb), JSON.stringify(ra), `${c.name}: body`);
+        assert.equal(JSON.stringify(blankInstructions(rb)), JSON.stringify(blankInstructions(ra)), `${c.name}: body`);
       }
     });
   }
@@ -102,7 +109,7 @@ test('the dispatcher answers like the 0.1.63 handler', async () => {
 
 test('successful bodies are byte-identical text (single requests)', async () => {
   const { handler, baseline } = await both();
-  for (const c of cases.filter((x) => /^(get|overview|list|metrics|ping|tools)/.test(x.name) && !x.headers)) {
+  for (const c of cases.filter((x) => /^(get|overview|list|metrics|ping|tools)/.test(x.name) && !x.headers && !isExempt(x) && !x.name.includes('initialize'))) {
     const a = await ask(baseline, c);
     const b = await ask(handler, c);
     if (a.res.status === 200 && !a.json?.error && !a.json?.result?.isError) assert.equal(b.text, a.text, c.name);

@@ -274,6 +274,23 @@ export const ui = {
     ru: 'Замкнутый цикл из десяти шагов: Issue, Исследование, Предложение, Одобрение, Реализация, Ревью-гейт, Мерж шефердом, Релиз, Деплой, Наблюдение и снова Issue. Одобрение и Ревью-гейт нарисованы пунктиром, потому что это две контрольные точки: Одобрение — решение человека, Ревью-гейт — автоматический.',
   },
 
+  devloopStepsHeading: { en: 'How a change travels', ru: 'Как проходит изменение' },
+  devloopStepsLead: {
+    en: 'Who acts at each step of the DevLoop, and what the step leaves behind.',
+    ru: 'Кто действует на каждом шаге DevLoop и что после шага остаётся.',
+  },
+  architectureHeading: { en: 'How the parts connect', ru: 'Как связаны части' },
+  architectureLead: {
+    en: 'The platform projects from the Work page, the cluster they run on and this site.',
+    ru: 'Проекты платформы со страницы Work, кластер, на котором они работают, и этот сайт.',
+  },
+  actorHuman: { en: 'Human', ru: 'Человек' },
+  actorAgent: { en: 'Agent', ru: 'Агент' },
+  actorAutomation: { en: 'Automation', ru: 'Автоматика' },
+  gateMark: { en: 'gate', ru: 'контрольная точка' },
+  nodeCluster: { en: 'cluster', ru: 'кластер' },
+  nodeSite: { en: 'this site', ru: 'этот сайт' },
+
   detailsGatesSummary: { en: 'Gates', ru: 'Контрольные точки' },
   detailsGatesItems: {
     en: [

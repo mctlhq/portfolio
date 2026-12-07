@@ -5,6 +5,7 @@
 //   buildCatalog({ root }) -> { text, digest }
 //
 // Inputs: src/content/projects/*.{en,ru}.md, src/data/metrics.json,
+// src/data/platform.json (validated by scripts/platform-data.mjs),
 // src/i18n/ui.ts and package.json `version`. There is no build time in the
 // output, so two generations of the same commit are byte-identical. The
 // digest is the lowercase hex SHA-256 of `text` and is not inside it.
@@ -30,6 +31,7 @@ import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcont
 import { parse as parseYaml } from 'yaml';
 import { INSTRUCTIONS, SERVER_NAME } from '../worker/tools.mjs';
 import { registerToolDefinitions } from './mcp-tool-schemas.mjs';
+import { approachUrl, connectionId, IDS, stepId, validatePlatform } from './platform-data.mjs';
 
 const SITE = 'https://dmitriimashkov.com';
 const GROUP_ORDER = ['platform', 'product'];
@@ -134,6 +136,14 @@ export async function buildCatalog({ root }) {
   projects.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.order - b.order);
   for (const p of projects) delete p.order;
 
+  const platform = JSON.parse(await readFile(path.join(root, 'src/data/platform.json'), 'utf8'));
+  validatePlatform(platform, { cycleNodes: ui.cycleNodes, projects });
+  const zip = (key, url) => {
+    const { en, ru } = ui[key];
+    if (en.length !== ru.length) fail('src/i18n/ui.ts', `${key}: en and ru differ in length`);
+    return en.map((t, i) => ({ text: { en: t, ru: ru[i] }, source_url: url }));
+  };
+
   const pair = (key) => ({ en: ui[key].en, ru: ui[key].ru });
   const { github, mctl } = metrics.sources;
   const item = (key, source, src, extra = {}) => ({
@@ -174,6 +184,31 @@ export async function buildCatalog({ root }) {
         item('services', 'mctl', mctl, mctlExtra),
         item('devloop_proposals', 'mctl', mctl, mctlExtra),
       ],
+    },
+    approach: {
+      intro: { text: pair('approachIntro'), source_url: approachUrl(IDS.intro) },
+      steps: platform.devloop.steps.map((s, i) => ({
+        name: { en: ui.cycleNodes.en[i], ru: ui.cycleNodes.ru[i] },
+        gate: s.gate,
+        actor: s.actor,
+        actor_name: s.actor_name,
+        record: s.record,
+        source_url: approachUrl(stepId(s.key)),
+      })),
+      gates: zip('detailsGatesItems', approachUrl(IDS.gates)),
+      stack: zip('detailsStackItems', approachUrl(IDS.stack)),
+    },
+    platform: {
+      components: platform.architecture.components.map((slug) => {
+        const p = projects.find((x) => x.slug === slug);
+        return { slug, role: p.summary, page_url: p.page_url };
+      }),
+      connections: platform.architecture.connections.map((c) => ({
+        from: c.from,
+        to: c.to,
+        text: c.text,
+        source_url: approachUrl(connectionId(c)),
+      })),
     },
   };
   const text = serialise(catalog);

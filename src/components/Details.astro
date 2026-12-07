@@ -8,12 +8,13 @@ interface Props {
   heading?: boolean;
   suffixEn?: string;
   suffixRu?: string;
+  id?: string;
 }
 
-const { summaryEn, summaryRu, open = false, heading = false, suffixEn, suffixRu } = Astro.props;
+const { summaryEn, summaryRu, open = false, heading = false, suffixEn, suffixRu, id } = Astro.props;
 ---
 
-<details class="block" open={open}>
+<details class="block" id={id} open={open}>
   <summary>
     {heading ? (
       <h2 class="block-title"><Lang en={summaryEn} ru={summaryRu} /></h2>

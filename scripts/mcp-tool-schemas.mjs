@@ -98,4 +98,55 @@ export function registerToolDefinitions(server) {
     },
     placeholder,
   );
+  const sourced = z.object({ text: z.string(), source_url: z.string() });
+
+  server.registerTool(
+    'portfolio_get_architecture',
+    {
+      description: DESCRIPTIONS.portfolio_get_architecture,
+      inputSchema: z.object({ lang }).strict(),
+      outputSchema: z.object({
+        components: z.array(z.object({ slug: z.string(), role: z.string(), page_url: z.string() })),
+        connections: z.array(
+          z.object({ from: z.string(), to: z.string(), text: z.string(), source_url: z.string() }),
+        ),
+      }),
+      annotations: READ_ONLY,
+    },
+    placeholder,
+  );
+
+  server.registerTool(
+    'portfolio_get_devloop',
+    {
+      description: DESCRIPTIONS.portfolio_get_devloop,
+      inputSchema: z.object({ lang }).strict(),
+      outputSchema: z.object({
+        intro: sourced,
+        steps: z.array(
+          z.object({
+            name: z.string(),
+            gate: z.boolean(),
+            actor: z.enum(['human', 'agent', 'automation']),
+            actor_name: z.string().optional(),
+            record: z.string(),
+            source_url: z.string(),
+          }),
+        ),
+      }),
+      annotations: READ_ONLY,
+    },
+    placeholder,
+  );
+
+  server.registerTool(
+    'portfolio_get_principles',
+    {
+      description: DESCRIPTIONS.portfolio_get_principles,
+      inputSchema: z.object({ lang }).strict(),
+      outputSchema: z.object({ gates: z.array(sourced), stack: z.array(sourced) }),
+      annotations: READ_ONLY,
+    },
+    placeholder,
+  );
 }

@@ -20,7 +20,9 @@ const EXPECTED = `# Dmitrii Mashkov
 
 A public, read-only MCP server is at https://dmitriimashkov.com/mcp
 (Streamable HTTP, no key, no login). Tools: portfolio_overview,
-portfolio_list_projects, portfolio_get_project, portfolio_metrics.
+portfolio_list_projects, portfolio_get_project, portfolio_metrics,
+portfolio_get_architecture, portfolio_get_devloop,
+portfolio_get_principles.
 `;
 
 test('public/llms.txt equals the copy plus one trailing newline', () => {

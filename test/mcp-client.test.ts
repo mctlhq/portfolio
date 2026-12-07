@@ -21,6 +21,9 @@ test('SDK client: initialize, tools/list, list_projects, get_project', async () 
 
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), [
+    'portfolio_get_architecture',
+    'portfolio_get_devloop',
+    'portfolio_get_principles',
     'portfolio_get_project',
     'portfolio_list_projects',
     'portfolio_metrics',

@@ -6,8 +6,9 @@
 // coordinate digits below can never be mistaken for a typed metric
 // (requirements criterion 11).
 import { ui } from '../i18n/ui';
+import platform from '../data/platform.json';
 
-const GATE = [false, false, false, true, false, true, false, false, false, false];
+const GATE = platform.devloop.steps.map((s) => s.gate);
 
 interface Rect {
   x: number;
