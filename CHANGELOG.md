@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.64](https://github.com/mctlhq/portfolio/compare/0.1.63...0.1.64) (2026-12-07)
+
+
+### Features
+
+* **agents:** issue-237-q27-the-mcp-worker-fits-the-10-ms-cpu-bu ([d947294](https://github.com/mctlhq/portfolio/commit/d9472941aec955b57d23c9953bb57714c32e6b5b))
+* **agents:** issue-237-q27-the-mcp-worker-fits-the-10-ms-cpu-bu ([d38ff7f](https://github.com/mctlhq/portfolio/commit/d38ff7f5c37b49962fcefc5e3e45aa89cd478779))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 231 ([b587963](https://github.com/mctlhq/portfolio/commit/b5879634ec0b1f11097bd73821fdb6eea9a4d037))
+* **journal:** close cycle 231 ([3227a98](https://github.com/mctlhq/portfolio/commit/3227a98552f1ffd8f85616150d17137003d0d2bb))
+
 ## [0.1.63](https://github.com/mctlhq/portfolio/compare/0.1.62...0.1.63) (2026-12-07)
 
 
