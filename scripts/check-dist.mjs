@@ -36,7 +36,8 @@
 
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hashMismatch } from '../src/lib/content-hash.ts';
 import { indexingFromFrontmatter, noindexJournalIds } from '../src/lib/indexing.ts';
 
@@ -1147,6 +1148,57 @@ async function checkSitemap() {
   return problems;
 }
 
+/**
+ * Issue #231 (public MCP, ADR-0007): the catalog the site serves and the one
+ * the Worker bundles come from one generator and must be the same bytes.
+ * Fails if dist/mcp-catalog.json is missing, differs from CATALOG_JSON in
+ * worker/generated/catalog.mjs, or hashes to something other than
+ * CONTENT_DIGEST, or if dist/llms.txt differs from public/llms.txt.
+ */
+async function checkMcpCatalog() {
+  const problems = [];
+  const distCatalog = path.join(DIST_DIR, 'mcp-catalog.json');
+  let bytes = null;
+  try {
+    bytes = await readFile(distCatalog);
+  } catch {
+    problems.push('check-dist: dist/mcp-catalog.json does not exist');
+  }
+  let mod = null;
+  try {
+    mod = await import(pathToFileURL(path.join(ROOT, 'worker/generated/catalog.mjs')).href);
+  } catch (err) {
+    problems.push(`check-dist: cannot load worker/generated/catalog.mjs: ${err.message}`);
+  }
+  if (bytes !== null && mod !== null) {
+    if (!bytes.equals(Buffer.from(mod.CATALOG_JSON, 'utf8'))) {
+      problems.push('check-dist: dist/mcp-catalog.json is not byte-identical to CATALOG_JSON in worker/generated/catalog.mjs');
+    }
+    const actual = createHash('sha256').update(bytes).digest('hex');
+    if (actual !== mod.CONTENT_DIGEST) {
+      problems.push(
+        `check-dist: dist/mcp-catalog.json hashes to ${actual} but CONTENT_DIGEST is ${mod.CONTENT_DIGEST}`,
+      );
+    }
+  }
+  let built = null;
+  let source = null;
+  try {
+    built = await readFile(path.join(DIST_DIR, 'llms.txt'));
+  } catch {
+    problems.push('check-dist: dist/llms.txt does not exist');
+  }
+  try {
+    source = await readFile(path.join(ROOT, 'public/llms.txt'));
+  } catch {
+    problems.push('check-dist: public/llms.txt does not exist');
+  }
+  if (built !== null && source !== null && !built.equals(source)) {
+    problems.push('check-dist: dist/llms.txt differs from public/llms.txt');
+  }
+  return problems;
+}
+
 async function run() {
   let stats;
   try {
@@ -1231,6 +1283,8 @@ async function run() {
 
   const ogPngProblems = await checkOgPngDimensions();
   problems.push(...ogPngProblems);
+
+  problems.push(...(await checkMcpCatalog()));
 
   if (problems.length > 0) {
     for (const problem of problems) {

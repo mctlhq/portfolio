@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// Generates the one catalog the public MCP Worker (worker/) and the site
+// (public/mcp-catalog.json) both serve (issue #231, ADR-0007).
+//
+//   buildCatalog({ root }) -> { text, digest }
+//
+// Inputs: src/content/projects/*.{en,ru}.md, src/data/metrics.json,
+// src/i18n/ui.ts and package.json `version`. There is no build time in the
+// output, so two generations of the same commit are byte-identical. The
+// digest is the lowercase hex SHA-256 of `text` and is not inside it.
+//
+// CLI: writes public/mcp-catalog.json (exactly `text`) and
+// worker/generated/catalog.mjs (CATALOG_JSON, CONTENT_DIGEST). Both outputs
+// are gitignored. `--public-dir` and `--worker-dir` override the targets.
+
+import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+
+const SITE = 'https://dmitriimashkov.com';
+const GROUP_ORDER = ['platform', 'product'];
+const PROJECT_KEYS = new Set(['slug', 'lang', 'name', 'group', 'order', 'repo', 'private', 'stack', 'summary', 'links']);
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      if (value[key] !== undefined) out[key] = canonical(value[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+export function serialise(catalog) {
+  return JSON.stringify(canonical(catalog));
+}
+
+function fail(file, message) {
+  throw new Error(`build-mcp-catalog: ${file}: ${message}`);
+}
+
+function parseProject(file, raw) {
+  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(raw);
+  if (!match) fail(file, 'no frontmatter');
+  const data = parseYaml(match[1]);
+  if (!data || typeof data !== 'object') fail(file, 'frontmatter is not a mapping');
+  for (const key of Object.keys(data)) {
+    if (!PROJECT_KEYS.has(key)) fail(file, `unknown frontmatter key "${key}"`);
+  }
+  if (typeof data.slug !== 'string' || !/^[a-z0-9-]+$/.test(data.slug)) fail(file, 'bad slug');
+  if (data.lang !== 'en' && data.lang !== 'ru') fail(file, 'bad lang');
+  if (typeof data.name !== 'string' || !data.name) fail(file, 'bad name');
+  if (!GROUP_ORDER.includes(data.group)) fail(file, 'bad group');
+  if (!Number.isInteger(data.order) || data.order < 0) fail(file, 'bad order');
+  if (data.repo !== undefined && !(typeof data.repo === 'string' && /^https:\/\/github\.com\/\S+$/.test(data.repo))) {
+    fail(file, 'bad repo');
+  }
+  if (data.private !== undefined && typeof data.private !== 'boolean') fail(file, 'bad private');
+  if (!Array.isArray(data.stack) || data.stack.length === 0 || data.stack.some((c) => typeof c !== 'string' || !c)) {
+    fail(file, 'bad stack');
+  }
+  if (typeof data.summary !== 'string' || !data.summary || data.summary.includes('\n')) fail(file, 'bad summary');
+  const links = data.links ?? [];
+  if (!Array.isArray(links)) fail(file, 'bad links');
+  for (const link of links) {
+    if (!link || typeof link !== 'object' || Object.keys(link).some((k) => k !== 'label' && k !== 'url')) {
+      fail(file, 'bad link entry');
+    }
+    if (typeof link.label !== 'string' || !link.label) fail(file, 'bad link label');
+    if (typeof link.url !== 'string' || !/^https:\/\/\S+$/.test(link.url)) fail(file, 'bad link url');
+  }
+  const highlights = [];
+  for (const line of match[2].split('\n')) {
+    if (line.trim() === '') continue;
+    if (!line.startsWith('- ')) fail(file, `body line is not a top-level bullet: ${JSON.stringify(line)}`);
+    highlights.push(line.slice(2));
+  }
+  return { ...data, links, highlights };
+}
+
+export async function buildCatalog({ root }) {
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const metrics = JSON.parse(await readFile(path.join(root, 'src/data/metrics.json'), 'utf8'));
+  const uiModule = await import(pathToFileURL(path.join(root, 'src/i18n/ui.ts')).href);
+  const { ui, chipRu } = uiModule;
+
+  const dir = path.join(root, 'src/content/projects');
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.md')).sort();
+  const bySlug = new Map();
+  for (const f of files) {
+    const p = parseProject(f, await readFile(path.join(dir, f), 'utf8'));
+    const entry = bySlug.get(p.slug) ?? {};
+    if (entry[p.lang]) fail(f, `duplicate ${p.lang} entry for slug "${p.slug}"`);
+    entry[p.lang] = p;
+    bySlug.set(p.slug, entry);
+  }
+  const projects = [];
+  for (const [slug, { en, ru }] of bySlug) {
+    if (!en || !ru) fail(slug, 'expected exactly one en and one ru file');
+    const project = {
+      slug,
+      group: en.group,
+      order: en.order,
+      private: en.private === true,
+      name: { en: en.name, ru: ru.name },
+      summary: { en: en.summary, ru: ru.summary },
+      stack: { en: [...en.stack], ru: en.stack.map((chip) => chipRu(chip)) },
+      highlights: { en: en.highlights, ru: ru.highlights },
+      links: en.links.map((link, i) => ({
+        label: { en: link.label, ru: ru.links[i]?.label ?? link.label },
+        url: link.url,
+      })),
+      page_url: `${SITE}/work/#${slug}`,
+    };
+    if (en.repo) project.repo_url = en.repo;
+    projects.push(project);
+  }
+  projects.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.order - b.order);
+  for (const p of projects) delete p.order;
+
+  const pair = (key) => ({ en: ui[key].en, ru: ui[key].ru });
+  const { github, mctl } = metrics.sources;
+  const item = (key, source, src, extra = {}) => ({
+    key,
+    value: typeof src[key] === 'number' ? src[key] : null,
+    source,
+    method: src.method,
+    collected_at: src.collected_at ?? null,
+    ...extra,
+  });
+  const mctlExtra = typeof mctl.stale === 'boolean' ? { stale: mctl.stale } : {};
+  const githubExtra = typeof github.stale === 'boolean' ? { stale: github.stale } : {};
+
+  const catalog = {
+    release: pkg.version,
+    overview: {
+      name: pair('heroName'),
+      role: pair('heroEyebrow'),
+      thesis: pair('heroThesis'),
+      subline: pair('heroSubline'),
+      site_url: `${SITE}/`,
+      pages: [
+        { title: pair('navHome'), url: `${SITE}/` },
+        { title: pair('navWork'), url: `${SITE}/work/` },
+        { title: pair('navApproach'), url: `${SITE}/approach/` },
+        { title: pair('navColophon'), url: `${SITE}/colophon/` },
+      ],
+      mcp_url: `${SITE}/mcp`,
+      llms_txt_url: `${SITE}/llms.txt`,
+    },
+    projects,
+    metrics: {
+      snapshot_generated_at: metrics.generated_at,
+      items: [
+        item('repos', 'github', github, githubExtra),
+        item('commits', 'github', github, githubExtra),
+        item('releases', 'github', github, githubExtra),
+        item('services', 'mctl', mctl, mctlExtra),
+        item('devloop_proposals', 'mctl', mctl, mctlExtra),
+      ],
+    },
+  };
+  const text = serialise(catalog);
+  const digest = createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
+  return { text, digest };
+}
+
+export function workerModule({ text, digest }) {
+  return `export const CATALOG_JSON = ${JSON.stringify(text)};\nexport const CONTENT_DIGEST = ${JSON.stringify(digest)};\n`;
+}
+
+async function main() {
+  const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+  const args = process.argv.slice(2);
+  const opt = (name, fallback) => {
+    const i = args.indexOf(name);
+    return i >= 0 && args[i + 1] ? path.resolve(args[i + 1]) : fallback;
+  };
+  const publicDir = opt('--public-dir', path.join(root, 'public'));
+  const workerDir = opt('--worker-dir', path.join(root, 'worker/generated'));
+  const built = await buildCatalog({ root });
+  await mkdir(publicDir, { recursive: true });
+  await mkdir(workerDir, { recursive: true });
+  await writeFile(path.join(publicDir, 'mcp-catalog.json'), built.text, 'utf8');
+  await writeFile(path.join(workerDir, 'catalog.mjs'), workerModule(built), 'utf8');
+  console.log(`build-mcp-catalog: ${built.text.length} chars, sha256 ${built.digest}`);
+}
+
+/**
+ * True only when this file is run directly, not imported by a test. Prefers
+ * `import.meta.main`; falls back to comparing realpaths.
+ */
+function isEntryPoint() {
+  if (typeof import.meta.main !== 'undefined') {
+    return import.meta.main;
+  }
+  if (!process.argv[1]) {
+    return false;
+  }
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
+  await main();
+}

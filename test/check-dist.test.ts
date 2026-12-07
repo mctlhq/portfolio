@@ -414,3 +414,57 @@ test('checkHomePage: two application/ld+json blocks are reported, naming the cou
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+// Issue #231: checkMcpCatalog() -- the site's catalog and the Worker's bundle
+// must be the same bytes, and dist/llms.txt must be public/llms.txt.
+async function makeMcpFixture(opts: { distCatalog?: string; digest?: string; llms?: string }) {
+  const tmp = await makeFixture(Buffer.from('x', 'utf8'));
+  const catalog = '{"release":"0.0.0"}';
+  const digest = opts.digest ?? createHash('sha256').update(catalog).digest('hex');
+  await mkdir(path.join(tmp, 'worker/generated'), { recursive: true });
+  await mkdir(path.join(tmp, 'public'), { recursive: true });
+  await writeFile(
+    path.join(tmp, 'worker/generated/catalog.mjs'),
+    `export const CATALOG_JSON = ${JSON.stringify(catalog)};\nexport const CONTENT_DIGEST = ${JSON.stringify(digest)};\n`,
+    'utf8',
+  );
+  await writeFile(path.join(tmp, 'dist/mcp-catalog.json'), opts.distCatalog ?? catalog, 'utf8');
+  await writeFile(path.join(tmp, 'public/llms.txt'), '# llms\n', 'utf8');
+  await writeFile(path.join(tmp, 'dist/llms.txt'), opts.llms ?? '# llms\n', 'utf8');
+  return tmp;
+}
+
+test('MCP catalog: identical bytes, matching digest and llms.txt raise no catalog problem', async () => {
+  const tmp = await makeMcpFixture({});
+  try {
+    const result = runCheckDist(tmp);
+    assert.doesNotMatch(result.stderr, /mcp-catalog|llms\.txt|CONTENT_DIGEST/);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('MCP catalog: differing bytes, a wrong digest, a missing file and a differing llms.txt are reported', async () => {
+  const cases: [Parameters<typeof makeMcpFixture>[0], RegExp][] = [
+    [{ distCatalog: '{"release":"9.9.9"}' }, /not byte-identical/],
+    [{ digest: 'f'.repeat(64) }, /CONTENT_DIGEST/],
+    [{ llms: '# other\n' }, /dist\/llms\.txt differs/],
+  ];
+  for (const [opts, re] of cases) {
+    const tmp = await makeMcpFixture(opts);
+    try {
+      const result = runCheckDist(tmp);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, re);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  }
+  const tmp = await makeMcpFixture({});
+  try {
+    await rm(path.join(tmp, 'dist/mcp-catalog.json'));
+    assert.match(runCheckDist(tmp).stderr, /dist\/mcp-catalog\.json does not exist/);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
