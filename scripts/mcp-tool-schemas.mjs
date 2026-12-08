@@ -5,7 +5,11 @@
 
 import * as z from 'zod';
 import { DESCRIPTIONS } from '../worker/tools.mjs';
-import { READ_ONLY } from '../worker/result.mjs';
+import { APP_URI, READ_ONLY } from '../worker/result.mjs';
+
+// MCP Apps linkage (SEP-1865, revision 2026-01-26): the nested key and the
+// deprecated flat key older hosts still read. Only the four tools the view shows.
+export const APP_TOOL_META = { ui: { resourceUri: APP_URI }, 'ui/resourceUri': APP_URI };
 
 // The recorded protocol never runs a handler.
 const placeholder = async () => ({ content: [] });
@@ -52,6 +56,7 @@ export function registerToolDefinitions(server) {
         content_digest: z.string(),
       }),
       annotations: READ_ONLY,
+      _meta: APP_TOOL_META,
     },
     placeholder,
   );
@@ -63,6 +68,7 @@ export function registerToolDefinitions(server) {
       inputSchema: z.object({ lang, group: groupInput }).strict(),
       outputSchema: z.object({ projects: z.array(z.object(listItem)) }),
       annotations: READ_ONLY,
+      _meta: APP_TOOL_META,
     },
     placeholder,
   );
@@ -80,6 +86,7 @@ export function registerToolDefinitions(server) {
         private: z.boolean(),
       }),
       annotations: READ_ONLY,
+      _meta: APP_TOOL_META,
     },
     placeholder,
   );
@@ -103,6 +110,7 @@ export function registerToolDefinitions(server) {
         snapshot_generated_at: z.string(),
       }),
       annotations: READ_ONLY,
+      _meta: APP_TOOL_META,
     },
     placeholder,
   );

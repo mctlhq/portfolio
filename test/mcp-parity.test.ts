@@ -6,6 +6,8 @@ import { Validator } from '@cfworker/json-schema';
 // @ts-ignore plain .mjs
 import { createHandler as createBaseline } from './support/mcp-baseline-0.1.63/index.mjs';
 import { EXPECTED_SLUGS } from './support/expected-projects.ts';
+// @ts-ignore plain .mjs
+import { TOOL_NAMES } from '../worker/generated/protocol.mjs';
 import { env, INIT, makeHandler, post } from './support/mcp.ts';
 
 const HDR = { 'cf-connecting-ip': '192.0.2.1', 'mcp-protocol-version': '2025-11-25' };
@@ -46,7 +48,7 @@ const cases: Case[] = [
   { name: 'initialize bad params', body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1 } } },
   { name: 'tools/list', body: { jsonrpc: '2.0', id: 5, method: 'tools/list' } },
   { name: 'tools/list future header', body: { jsonrpc: '2.0', id: 5, method: 'tools/list' }, headers: { 'mcp-protocol-version': '2026-07-28' } },
-  { name: 'unknown method', body: { jsonrpc: '2.0', id: 6, method: 'resources/list' } },
+  { name: 'unknown method', body: { jsonrpc: '2.0', id: 6, method: 'prompts/list' } },
   { name: 'unknown tool', body: call('nope', {}) },
   { name: 'bad lang', body: call('portfolio_overview', { lang: 'de' }) },
   { name: 'extra property', body: call('portfolio_metrics', { x: 1 }) },
@@ -82,8 +84,9 @@ test('the __proto__ case carries an own __proto__ key', () => {
 // own below instead of being compared with the baseline.
 const EXEMPT = new Set(['tools/list', 'tools/list future header', 'extra __proto__ key']);
 const isExempt = (c: Case) => EXEMPT.has(c.name);
+// `capabilities` is blanked too: since #253 it gains `resources`, asserted on its own below.
 const blankInstructions = (r: any) =>
-  r?.result?.instructions === undefined ? r : { ...r, result: { ...r.result, instructions: '' } };
+  r?.result?.instructions === undefined ? r : { ...r, result: { ...r.result, instructions: '', capabilities: {} } };
 
 async function ask(h: any, c: Case) {
   const res: Response = await h.fetch(post(c.body, { ...HDR, ...(c.headers ?? {}) }), env());
@@ -135,13 +138,60 @@ test('an own __proto__ key is refused, unlike in the 0.1.63 handler', async () =
   assert.ok(other.json.result.content[0].text.startsWith('MCP error -32602: '));
 });
 
-test('portfolio_overview results are unchanged from the 0.1.63 handler', async () => {
+test('initialize capabilities are the 0.1.63 ones plus resources', async () => {
   const { handler, baseline } = await both();
-  for (const args of [{ lang: 'en' }, { lang: 'ru' }, {}, undefined]) {
-    const c = { name: `overview ${JSON.stringify(args)}`, body: call('portfolio_overview', args) };
-    const a = await ask(baseline, c);
-    const b = await ask(handler, c);
-    assert.deepEqual(b.json.result, a.json.result, c.name);
+  const c = cases.find((x) => x.name === 'initialize 2025-11-25')!;
+  const a = await ask(baseline, c);
+  const b = await ask(handler, c);
+  assert.deepEqual(a.json.result.capabilities, { tools: { listChanged: true } });
+  assert.deepEqual(b.json.result.capabilities, { ...a.json.result.capabilities, resources: { listChanged: true } });
+});
+
+// R25: the four tools of 0.1.63 are pinned by value, every call of the matrix.
+// Every tool the Worker lists is either pinned or exempt with a reason.
+const PINNED = ['portfolio_overview', 'portfolio_list_projects', 'portfolio_get_project', 'portfolio_metrics'];
+const EXEMPT_TOOLS: Record<string, string> = {
+  portfolio_get_architecture: 'added after 0.1.63, no frozen handler; pinned against the built /approach/ page by test/mcp-platform-tools.test.ts and test/mcp-platform-data.test.ts',
+  portfolio_get_devloop: 'added after 0.1.63, no frozen handler; pinned against the built /approach/ page by test/mcp-platform-tools.test.ts and test/mcp-platform-data.test.ts',
+  portfolio_get_principles: 'added after 0.1.63, no frozen handler; pinned against the built /approach/ page by test/mcp-platform-tools.test.ts and test/mcp-platform-data.test.ts',
+  portfolio_get_profile: 'added in #250 (0.1.68), no 0.1.63 handler; pinned against the built home page by test/mcp-profile.test.ts and test/home-profile.test.ts',
+};
+
+test('every listed tool is pinned against 0.1.63 or exempt with a reason', () => {
+  assert.deepEqual([...PINNED, ...Object.keys(EXEMPT_TOOLS)].sort(), [...TOOL_NAMES].sort());
+  for (const [name, reason] of Object.entries(EXEMPT_TOOLS)) assert.ok(reason.length > 20, name);
+});
+
+test('0.1.63 tool results are pinned by value', async () => {
+  const { handler, baseline } = await both();
+  const langs: (string | undefined)[] = [undefined, 'en', 'ru'];
+  const matrix: [string, unknown][] = [];
+  for (const lang of langs) {
+    const l = lang ? { lang } : {};
+    matrix.push(['portfolio_overview', l]);
+    for (const group of [undefined, 'platform', 'product']) {
+      matrix.push(['portfolio_list_projects', { ...l, ...(group ? { group } : {}) }]);
+    }
+    for (const slug of EXPECTED_SLUGS) matrix.push(['portfolio_get_project', { slug, ...l }]);
+  }
+  matrix.push(['portfolio_overview', undefined], ['portfolio_metrics', {}], ['portfolio_metrics', undefined]);
+  // The not_found text gained `message` and `slug` in #250 (documented in ADR-0007): the code is compared only.
+  const missing = [{ slug: 'no-such-project' }, { slug: 'no-such-project', lang: 'ru' }];
+  for (const args of missing) matrix.push(['portfolio_get_project', args]);
+  assert.deepEqual([...new Set(matrix.map(([n]) => n))].sort(), [...PINNED].sort());
+  for (const [name, args] of matrix) {
+    const c = { name: `${name} ${JSON.stringify(args)}`, body: call(name, args) };
+    const a = (await ask(baseline, c)).json.result;
+    const b = (await ask(handler, c)).json.result;
+    if (a.isError) {
+      assert.equal(b.isError, true, c.name);
+      assert.equal(b.structuredContent.error.code, a.structuredContent.error.code, c.name);
+      continue;
+    }
+    assert.deepEqual(b.content, a.content, `${c.name}: content`);
+    assert.deepEqual(b.structuredContent, a.structuredContent, `${c.name}: structuredContent`);
+    assert.equal(b.content[0].text, a.content[0].text, `${c.name}: text`);
+    assert.equal(b._meta, undefined, `${c.name}: no _meta on a tool result`);
   }
 });
 

@@ -24,10 +24,14 @@ function measure(module: string, method: string) {
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const ms = (us: number) => (us / 1000).toFixed(2);
 
-for (const method of ['initialize', 'tools/list', 'get_project']) {
+// R21: 0.1.63 had no resources, so resources/* are measured against its cold
+// get_project, the same factor-3 bound.
+const REFERENCE: Record<string, string> = { 'resources/read': 'get_project', 'resources/list': 'get_project' };
+
+for (const method of ['initialize', 'tools/list', 'get_project', 'resources/read', 'resources/list']) {
   test(`cold ${method}: new request costs at most a third of 0.1.63`, (t) => {
     const next = measure(NEW, method);
-    const old = measure(OLD, method);
+    const old = measure(OLD, REFERENCE[method] ?? method);
     const n = median(next.requestUs);
     const o = median(old.requestUs);
     t.diagnostic(

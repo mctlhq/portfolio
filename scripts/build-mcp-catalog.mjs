@@ -16,9 +16,15 @@
 // in scripts/mcp-tool-schemas.mjs and records what it answers to initialize
 // and tools/list, so the Worker's request path needs neither (issue #237).
 //
+//   buildApp({ root, catalog }) -> { html }
+//
+// buildApp inlines src/mcp-app/view.{html,css,mjs} and the label object built
+// from src/i18n/ui.ts into the one HTML file of the MCP App resource (ADR-0008).
+//
 // CLI: writes public/mcp-catalog.json (exactly `text`),
-// worker/generated/catalog.mjs (CATALOG_JSON, CONTENT_DIGEST) and
-// worker/generated/protocol.mjs. All outputs are gitignored. `--public-dir` and `--worker-dir` override the targets.
+// worker/generated/catalog.mjs (CATALOG_JSON, CONTENT_DIGEST),
+// worker/generated/protocol.mjs (which also carries the MCP App resource strings: one generated module
+// fewer on the Worker's cold path, see ADR-0008). All outputs are gitignored. `--public-dir` and `--worker-dir` override the targets.
 
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -33,8 +39,32 @@ import { INSTRUCTIONS, SERVER_NAME } from '../worker/tools.mjs';
 import { registerToolDefinitions } from './mcp-tool-schemas.mjs';
 import { HOME_IDS, homeUrl } from '../src/lib/home-ids.mjs';
 import { approachUrl, connectionId, IDS, stepId, validatePlatform } from './platform-data.mjs';
+import { resolveMctlCssPath } from './check-contrast.mjs';
+import { APP_MIME, APP_URI } from '../worker/result.mjs';
 
 const SITE = 'https://dmitriimashkov.com';
+export const APP_MAX_BYTES = 40960;
+export const APP_RESOURCE_META = { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true } };
+const APP_LABEL_KEYS = [
+  'navWork', 'navLabel', 'breadcrumbLabel', 'workGroupPlatform', 'workGroupProducts', 'workPrivateRepo',
+  'detailsNumbersSummary', 'statRepositories', 'statCommits', 'statReleases', 'statServices',
+  'statDevloopProposals', 'statCaptionPrefix', 'statAttribution', 'langEn', 'langRu', 'langSwitchToEn',
+  'langSwitchToRu',
+];
+const APP_METRIC_LABELS = {
+  repos: 'statRepositories',
+  commits: 'statCommits',
+  releases: 'statReleases',
+  services: 'statServices',
+  devloop_proposals: 'statDevloopProposals',
+};
+const APP_METRIC_PAGES = {
+  repos: `${SITE}/`,
+  commits: `${SITE}/`,
+  releases: `${SITE}/`,
+  services: `${SITE}/`,
+  devloop_proposals: `${SITE}/approach/`,
+};
 const GROUP_ORDER = ['platform', 'product'];
 const PROJECT_KEYS = new Set(['slug', 'lang', 'name', 'group', 'order', 'repo', 'private', 'stack', 'summary', 'links']);
 
@@ -252,7 +282,65 @@ export function workerModule({ text, digest }) {
   return `export const CATALOG_JSON = ${JSON.stringify(text)};\nexport const CONTENT_DIGEST = ${JSON.stringify(digest)};\n`;
 }
 
-async function sdkResult(server, id, method, params) {
+/** Light and dark fallback colours for view.css, read from the site's token source. */
+export async function appColours() {
+  const css = await readFile(await resolveMctlCssPath(), 'utf8');
+  const token = (name) => {
+    const m = new RegExp(`--mctl-${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css);
+    if (!m) fail('mctl.css', `token ${name} not found`);
+    return m[1].toLowerCase();
+  };
+  const out = {};
+  for (const theme of ['light', 'dark']) {
+    out[`${theme}-bg`] = token(`surface-${theme}-bg`);
+    out[`${theme}-fg`] = token(`surface-${theme}-fg`);
+    out[`${theme}-fg-muted`] = token(`surface-${theme}-fg-muted`);
+    out[`${theme}-line`] = token(`surface-${theme}-line`);
+  }
+  return out;
+}
+
+export async function buildApp({ root, catalog }) {
+  const dir = path.join(root, 'src/mcp-app');
+  const [html, css, js] = await Promise.all(
+    ['view.html', 'view.css', 'view.mjs'].map((f) => readFile(path.join(dir, f), 'utf8')),
+  );
+  const { ui } = await import(pathToFileURL(path.join(root, 'src/i18n/ui.ts')).href);
+  const keys = catalog.metrics.items.map((i) => i.key);
+  const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  if (!same(Object.keys(APP_METRIC_LABELS), keys) || !same(Object.keys(APP_METRIC_PAGES), keys)) {
+    fail('mcp-app', `metric keys ${keys.join(',')} differ from the view's label and page maps`);
+  }
+  const labels = { en: {}, ru: {} };
+  for (const key of APP_LABEL_KEYS) {
+    if (!ui[key]) fail('src/i18n/ui.ts', `missing key ${key}`);
+    labels.en[key] = ui[key].en;
+    labels.ru[key] = ui[key].ru;
+  }
+  labels.metricLabels = APP_METRIC_LABELS;
+  labels.metricPages = APP_METRIC_PAGES;
+  labels.release = catalog.release;
+  const colours = await appColours();
+  const paint = css.replace(/\{\{([a-z-]+)\}\}/g, (_, name) => colours[name] ?? fail('view.css', `unknown placeholder ${name}`));
+  // Collapse indentation and comment-only lines; no minifier dependency.
+  const slim = (text) =>
+    text
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('\n')
+      .map((l) => l.replace(/^\s+/, '').replace(/\s+$/, ''))
+      .filter((l) => l && !l.startsWith('//'))
+      .join('\n');
+  const labelJson = JSON.stringify(labels).replace(/</g, '\\u003c');
+  const out = html
+    .replace('/*CSS*/', () => slim(paint))
+    .replace('/*LABELS*/', () => labelJson)
+    .replace('/*JS*/', () => slim(js));
+  const bytes = Buffer.byteLength(out, 'utf8');
+  if (bytes > APP_MAX_BYTES) fail('mcp-app', `view is ${bytes} bytes, over ${APP_MAX_BYTES}`);
+  return { html: out };
+}
+
+async function sdkResponse(server, id, method, params) {
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   try {
@@ -267,18 +355,25 @@ async function sdkResult(server, id, method, params) {
         body: JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) }),
       }),
     );
-    const json = await res.json();
-    if (!json.result) fail('protocol', `${method} answered ${JSON.stringify(json)}`);
-    return json.result;
+    return await res.json();
   } finally {
     await transport.close();
   }
 }
 
-export async function buildProtocol() {
+async function sdkResult(server, id, method, params) {
+  const json = await sdkResponse(server, id, method, params);
+  if (!json.result) fail('protocol', `${method} answered ${JSON.stringify(json)}`);
+  return json.result;
+}
+
+export async function buildProtocol({ appHtml = '' } = {}) {
   const server = () => {
     const s = new McpServer({ name: SERVER_NAME, version: '0.0.0' }, { instructions: INSTRUCTIONS });
     registerToolDefinitions(s);
+    s.registerResource('portfolio_app', APP_URI, { mimeType: APP_MIME, _meta: APP_RESOURCE_META }, () => ({
+      contents: [{ uri: APP_URI, mimeType: APP_MIME, text: appHtml, _meta: APP_RESOURCE_META }],
+    }));
     return s;
   };
   const list = await sdkResult(server(), 2, 'tools/list');
@@ -287,6 +382,24 @@ export async function buildProtocol() {
     capabilities: {},
     clientInfo: { name: 'build', version: '0' },
   });
+  const resourcesList = await sdkResult(server(), 3, 'resources/list');
+  const templatesList = await sdkResult(server(), 4, 'resources/templates/list');
+  const read = await sdkResult(server(), 5, 'resources/read', { uri: APP_URI });
+  const errorOf = async (params) => {
+    const json = await sdkResponse(server(), 6, 'resources/read', params);
+    if (!json.error) fail('protocol', `resources/read ${JSON.stringify(params)} answered ${JSON.stringify(json)}`);
+    return { code: json.error.code, message: json.error.message };
+  };
+  // The SDK names the requested URI in its not-found message, so record the
+  // message around a probe URI; the Worker puts the requested URI back in.
+  const PROBE = 'ui://probe/none';
+  const unknown = await errorOf({ uri: PROBE });
+  const parts = unknown.message.split(PROBE);
+  if (parts.length !== 2) fail('protocol', `unexpected not-found message ${JSON.stringify(unknown.message)}`);
+  const errors = {
+    unknown: { code: unknown.code, before: parts[0], after: parts[1] },
+    invalid: await errorOf({}),
+  };
   const text = [
     `export const TOOLS_LIST_RESULT = ${JSON.stringify(JSON.stringify(list))};`,
     `export const INIT_CAPABILITIES = ${JSON.stringify(JSON.stringify(init.capabilities))};`,
@@ -295,9 +408,14 @@ export async function buildProtocol() {
     `export const TOOL_NAMES = ${JSON.stringify(list.tools.map((t) => t.name))};`,
     `export const SUPPORTED_PROTOCOL_VERSIONS = ${JSON.stringify(SUPPORTED_PROTOCOL_VERSIONS)};`,
     `export const LATEST_PROTOCOL_VERSION = ${JSON.stringify(LATEST_PROTOCOL_VERSION)};`,
+    `export const APP_URI = ${JSON.stringify(APP_URI)};`,
+    `export const RESOURCES_LIST_RESULT = ${JSON.stringify(JSON.stringify(resourcesList))};`,
+    `export const RESOURCE_TEMPLATES_LIST_RESULT = ${JSON.stringify(JSON.stringify(templatesList))};`,
+    `export const RESOURCE_READ_RESULT = ${JSON.stringify(JSON.stringify(read))};`,
+    `export const RESOURCE_READ_ERRORS = ${JSON.stringify(errors)};`,
     '',
   ].join('\n');
-  return { text, list };
+  return { text, list, resourcesList, templatesList, read, errors };
 }
 
 async function main() {
@@ -314,7 +432,9 @@ async function main() {
   await mkdir(workerDir, { recursive: true });
   await writeFile(path.join(publicDir, 'mcp-catalog.json'), built.text, 'utf8');
   await writeFile(path.join(workerDir, 'catalog.mjs'), workerModule(built), 'utf8');
-  await writeFile(path.join(workerDir, 'protocol.mjs'), (await buildProtocol()).text, 'utf8');
+  const { html } = await buildApp({ root, catalog: JSON.parse(built.text) });
+  const protocol = await buildProtocol({ appHtml: html });
+  await writeFile(path.join(workerDir, 'protocol.mjs'), protocol.text, 'utf8');
   console.log(`build-mcp-catalog: ${built.text.length} chars, sha256 ${built.digest}`);
 }
 
