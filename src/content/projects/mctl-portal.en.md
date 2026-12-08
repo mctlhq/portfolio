@@ -12,4 +12,7 @@ links:
     url: https://app.mctl.ai
 ---
 
-- multi-tenancy, OIDC federation, Vault-delivered secrets, live Kubernetes resource views
+- multi-tenancy
+- OIDC federation
+- Vault-delivered secrets
+- live Kubernetes resource views

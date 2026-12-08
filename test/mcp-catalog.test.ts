@@ -58,3 +58,14 @@ test('overview comes from ui.ts and release from package.json', () => {
 test('every project has page_url', () => {
   for (const p of catalog.projects) assert.equal(p.page_url, `https://dmitriimashkov.com/work/#${p.slug}`);
 });
+
+test('Q31: colophon page title carries the gloss; mctl-portal has four highlights per language', () => {
+  const colophon = catalog.overview.pages[3];
+  assert.deepEqual(colophon.title, { en: 'Colophon: work journal and ADRs', ru: 'Колофон: журнал работы и ADR' });
+  const portal = catalog.projects.find((p: any) => p.slug === 'mctl-portal');
+  assert.ok(portal);
+  const hl = JSON.stringify(portal);
+  for (const h of ['multi-tenancy', 'OIDC federation', 'Vault-delivered secrets', 'live Kubernetes resource views', 'мультитенантность', 'федерация OIDC']) {
+    assert.ok(hl.includes(h), h);
+  }
+});

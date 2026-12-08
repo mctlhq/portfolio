@@ -84,7 +84,7 @@ export const ui = {
   // five seconds whether to keep reading. See requirements.md Appendix A.1.
   heroEyebrow: {
     en: 'Senior platform engineer · AI-native delivery',
-    ru: 'Старший платформенный инженер · доставка с AI-агентами',
+    ru: 'Старший платформенный инженер · разработка с AI-агентами',
   },
 
   heroThesis: {
@@ -92,8 +92,8 @@ export const ui = {
     ru: 'Платформенная инженерия с AI на проверенных open-source решениях. Разработка агентским способом.',
   },
   heroSubline: {
-    en: "I build and run an internal developer platform where a GitHub issue becomes a reviewed proposal, an agent's pull request, a release and a deployment — with humans at the gates, not at the keyboard.",
-    ru: 'Я строю и эксплуатирую внутреннюю платформу разработки, где GitHub-issue становится проверенным предложением, pull request агента, релизом и деплоем — люди стоят на контрольных точках, а не за клавиатурой.',
+    en: "I build and run a developer platform where a GitHub issue becomes a reviewed proposal, an agent's pull request, a release and a deployment — with humans at the gates, not at the keyboard.",
+    ru: 'Я строю и эксплуатирую платформу разработки, где GitHub-issue становится проверенным предложением, pull request агента, релизом и деплоем — люди стоят на контрольных точках, а не за клавиатурой.',
   },
 
   statRepositories: { en: 'Repositories', ru: 'Репозитории' },
@@ -101,6 +101,12 @@ export const ui = {
   statReleases: { en: 'Releases', ru: 'Релизы' },
   statServices: { en: 'Services in production', ru: 'Сервисов в проде' },
   statCaptionPrefix: { en: 'Snapshot', ru: 'Снимок' },
+  // statAttribution (Q31, issue #251): the organisation-wide numbers are not
+  // a personal count; rendered after the snapshot caption.
+  statAttribution: {
+    en: 'Counted across the whole mctlhq organization, including commits written by AI agents in the DevLoop. Not a personal count.',
+    ru: 'Посчитано по всей организации mctlhq, включая коммиты, написанные AI-агентами в DevLoop. Это не личный счётчик.',
+  },
 
   ctaWork: { en: 'See the work', ru: 'Смотреть работы' },
   // ctaColophon (issue #98, Q15): no longer rendered on the home page --
@@ -120,12 +126,12 @@ export const ui = {
     en: [
       "Production engineering since 2017. Since 2021, backend and platform work for a global retail-trading fintech: high-availability services on AWS EKS and ECS, Kafka event streaming for market data and order flow, and transaction processing that cannot double-count a balance update. Since 2024 I also review architecture and code for several core financial microservices as the team's Java and Spring component mentor.",
       'Before that, four years of Python at a large retail chain — forecasting services and spatial data pipelines over PostGIS — the last of them leading a team of four engineers end to end, from prioritisation with the business to production rollout.',
-      'Since early 2026 I build and operate mctl.ai in the open: a multi-tenant Kubernetes platform where AI agents carry the delivery work and humans hold the gates. This site is one of the services running on it, and every cycle that changed it is recorded on the colophon.',
+      'I am the creator and sole engineer of mctl.ai, which I have built and operated in the open since early 2026: a multi-tenant Kubernetes platform where AI agents carry the delivery work and humans hold the gates. This site is one of the services running on it, and every cycle that changed it is recorded on the colophon.',
     ],
     ru: [
       'Продакшн-инженерия с 2017 года. С 2021 года — бэкенд и платформа для глобального финтеха розничного трейдинга: высокодоступные сервисы на AWS EKS и ECS, потоковая обработка рыночных данных и потока ордеров через Kafka, обработка транзакций, в которой изменение баланса невозможно применить дважды. С 2024 года дополнительно ревьюю архитектуру и код нескольких ключевых финансовых микросервисов как component mentor команды по Java и Spring.',
       'До этого — четыре года Python в крупной розничной сети: сервисы прогнозирования и конвейеры пространственных данных на PostGIS. Последний из них — с командой из четырёх инженеров, от приоритизации с бизнесом до выката в продакшн.',
-      'С начала 2026 года строю и эксплуатирую mctl.ai в открытую: мультитенантную платформу на Kubernetes, где доставку ведут AI-агенты, а люди стоят на контрольных точках. Этот сайт — один из сервисов на ней, и каждый изменивший его цикл записан в колофоне.',
+      'Я создатель и единственный инженер mctl.ai: с начала 2026 года строю и эксплуатирую в открытую мультитенантную платформу на Kubernetes, где разработку ведут AI-агенты, а люди стоят на контрольных точках. Этот сайт — один из сервисов на ней, и каждый изменивший его цикл записан в колофоне.',
     ],
   },
 
@@ -178,13 +184,13 @@ export const ui = {
       { label: 'Email', href: 'mailto:hello@dmitriimashkov.com', text: 'hello@dmitriimashkov.com' },
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/dmitriimashkov', text: 'linkedin.com/in/dmitriimashkov' },
       { label: 'GitHub', href: 'https://github.com/mctlhq', text: 'github.com/mctlhq' },
-      { label: 'Telegram', href: 'https://t.me/dmitriimashkov', text: 'Dmitrii Mashkov on Telegram — @dmitriimashkov' },
+      { label: 'Telegram', href: 'https://t.me/MashkovD', text: 'Dmitrii Mashkov on Telegram — @MashkovD' },
     ],
     ru: [
       { label: 'Почта', href: 'mailto:hello@dmitriimashkov.com', text: 'hello@dmitriimashkov.com' },
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/dmitriimashkov', text: 'linkedin.com/in/dmitriimashkov' },
       { label: 'GitHub', href: 'https://github.com/mctlhq', text: 'github.com/mctlhq' },
-      { label: 'Telegram', href: 'https://t.me/dmitriimashkov', text: 'Дмитрий Машков в Telegram — @dmitriimashkov' },
+      { label: 'Telegram', href: 'https://t.me/MashkovD', text: 'Дмитрий Машков в Telegram — @MashkovD' },
     ],
   },
 
@@ -323,6 +329,7 @@ export const ui = {
     en: "This site is built only through the DevLoop and deployed only through the platform's MCP tools. The table below is generated from the journal at build time; nothing in it is typed by hand.",
     ru: 'Этот сайт собирается только через DevLoop и деплоится только через MCP-инструменты платформы. Таблица ниже генерируется из журнала при сборке; ничего в ней не вписано вручную.',
   },
+  colophonGloss: { en: 'work journal and ADRs', ru: 'журнал работы и ADR' },
   colophonChainHeading: { en: 'Build and deploy chain', ru: 'Цепочка сборки и деплоя' },
   colophonChainItems: {
     en: [
@@ -465,8 +472,8 @@ export const stackChipUntranslated: ReadonlySet<string> = new Set([
   'MCP',
   'MTProto',
   'Node.js',
-  'OAuth 2.0',
-  'OAuth 2.0 PKCE',
+  'OAuth 2.1',
+  'OAuth 2.1 PKCE',
   'OIDC PKCE',
   'OpenAPI',
   'OpenTofu',

@@ -169,7 +169,13 @@ export async function buildCatalog({ root }) {
         { title: pair('navHome'), url: `${SITE}/` },
         { title: pair('navWork'), url: `${SITE}/work/` },
         { title: pair('navApproach'), url: `${SITE}/approach/` },
-        { title: pair('navColophon'), url: `${SITE}/colophon/` },
+        {
+          title: {
+            en: `${ui.navColophon.en}: ${ui.colophonGloss.en}`,
+            ru: `${ui.navColophon.ru}: ${ui.colophonGloss.ru}`,
+          },
+          url: `${SITE}/colophon/`,
+        },
       ],
       mcp_url: `${SITE}/mcp`,
       llms_txt_url: `${SITE}/llms.txt`,

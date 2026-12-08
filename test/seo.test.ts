@@ -97,7 +97,7 @@ test('homeJsonLd Person.sameAs deep-equals the three URLs in Appendix A.11 order
   assert.deepEqual(person.sameAs, [
     'https://www.linkedin.com/in/dmitriimashkov',
     'https://github.com/mctlhq',
-    'https://t.me/dmitriimashkov',
+    'https://t.me/MashkovD',
   ]);
 });
 

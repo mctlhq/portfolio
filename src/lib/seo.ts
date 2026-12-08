@@ -111,7 +111,7 @@ export function homeJsonLd(): object {
         sameAs: [
           'https://www.linkedin.com/in/dmitriimashkov',
           'https://github.com/mctlhq',
-          'https://t.me/dmitriimashkov',
+          'https://t.me/MashkovD',
         ],
       },
       {
