@@ -33,6 +33,29 @@ export function extractInlineScripts(html: string): string[] {
   return bodies;
 }
 
+/**
+ * The one built HTML file that is exempt from the site's one-inline-script
+ * rule: the MCP App frame document (ADR-0009), which is served with its own
+ * header file. Path relative to dist/, with forward slashes. One shared
+ * constant for scripts/csp-hash.mjs, scripts/check-dist.mjs and
+ * scripts/check-headers.mjs.
+ */
+export const MCP_FRAME_PATH = 'mcp-app/view.html';
+
+/** Matches every inline `<style>` element, capturing its text content. */
+export const INLINE_STYLE_RE = /<style(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/style>/g;
+
+/** Extracts the text content of every inline `<style>` element in `html`. */
+export function extractInlineStyles(html: string): string[] {
+  const bodies: string[] = [];
+  const re = new RegExp(INLINE_STYLE_RE.source, INLINE_STYLE_RE.flags);
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    bodies.push(m[1]);
+  }
+  return bodies;
+}
+
 /** SHA-256 of `body`, base64-encoded -- the digest a CSP hash source names. */
 export function sha256Base64(body: string): string {
   return createHash('sha256').update(body, 'utf8').digest('base64');
@@ -122,6 +145,38 @@ export function staleHashProblems(csp: string, html: string, label: string): str
     if (!tokens.includes(expected)) {
       problems.push(
         `${label}: CSP script-src hash is stale -- expected ${expected}, found: ${tokens.join(' ') || '(none)'}`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** The tokens of the CSP directive named `name`, or `null` when it is absent. */
+export function directiveTokens(csp: string, name: string): string[] | null {
+  for (const directive of csp.split(';').map((d) => d.trim()).filter((d) => d.length > 0)) {
+    const words = directive.split(/\s+/).filter((w) => w.length > 0);
+    if (words[0] === name) return words.slice(1);
+  }
+  return null;
+}
+
+/**
+ * Requires `style-src` to name `hashToken(sha256Base64(body))` for every
+ * inline `<style>` body of `html`, the style counterpart of
+ * `staleHashProblems`, used for the MCP App frame document (ADR-0009).
+ */
+export function staleStyleHashProblems(csp: string, html: string, label: string): string[] {
+  const bodies = extractInlineStyles(html);
+  if (bodies.length === 0) {
+    return [`${label}: CSP style hash was not compared -- no inline <style> body found in the response`];
+  }
+  const tokens = directiveTokens(csp, 'style-src') ?? [];
+  const problems: string[] = [];
+  for (const body of bodies) {
+    const expected = hashToken(sha256Base64(body));
+    if (!tokens.includes(expected)) {
+      problems.push(
+        `${label}: CSP style-src hash is stale -- expected ${expected}, found: ${tokens.join(' ') || '(none)'}`,
       );
     }
   }

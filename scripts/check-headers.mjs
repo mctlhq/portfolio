@@ -14,7 +14,13 @@
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { scriptSrcHashProblems, staleHashProblems } from '../src/lib/csp.ts';
+import {
+  directiveTokens,
+  QUOTED_HASH_RE,
+  scriptSrcHashProblems,
+  staleHashProblems,
+  staleStyleHashProblems,
+} from '../src/lib/csp.ts';
 import { hashMismatch } from '../src/lib/content-hash.ts';
 
 // baseUrl is read from argv only inside main(), guarded by isEntryPoint()
@@ -125,6 +131,66 @@ export function discoverStylesPath(html) {
   return { path: match[0], expectStatus: 200 };
 }
 
+// The MCP App frame document (ADR-0009) is served with its own header set:
+// the site's headers except these differences.
+const FRAME_PATH = '/mcp-app/view.html';
+const PAGE_PATH = '/mcp-app/';
+const EXPECTED_FRAME_HEADERS = {
+  ...EXPECTED_HEADERS,
+  'x-frame-options': 'SAMEORIGIN',
+  'x-robots-tag': 'noindex',
+  'cache-control': 'no-cache',
+};
+const EXPECTED_FRAME_CSP = {
+  'default-src': ["'none'"],
+  'img-src': ['data:'],
+  'connect-src': ["'none'"],
+  'frame-ancestors': ["'self'"],
+  'base-uri': ["'none'"],
+  'form-action': ["'none'"],
+  sandbox: ['allow-scripts'],
+};
+
+/**
+ * Problems of one response of the frame document: the frame header set, a CSP
+ * with exactly the directives of ADR-0009 (hash sources only for script-src
+ * and style-src) and hashes that match the served inline script and style
+ * bodies. Pure, so test/check-headers.test.ts can drive it with fixtures.
+ */
+export function frameHeaderProblems(url, headers, html) {
+  const problems = [];
+  for (const [name, expected] of Object.entries(EXPECTED_FRAME_HEADERS)) {
+    const actual = headers.get(name);
+    if (actual !== expected) {
+      problems.push(`${url}: header ${name} is "${actual ?? '(missing)'}", expected "${expected}"`);
+    }
+  }
+  const csp = headers.get('content-security-policy');
+  if (!csp) {
+    problems.push(`${url}: missing Content-Security-Policy header`);
+    return problems;
+  }
+  const names = csp.split(';').map((d) => d.trim().split(/\s+/)[0]).filter(Boolean);
+  const allowed = [...Object.keys(EXPECTED_FRAME_CSP), 'script-src', 'style-src'];
+  for (const name of names) {
+    if (!allowed.includes(name)) problems.push(`${url}: CSP has an unexpected directive ${name}`);
+  }
+  for (const [name, expected] of Object.entries(EXPECTED_FRAME_CSP)) {
+    const tokens = directiveTokens(csp, name);
+    if (tokens === null || tokens.join(' ') !== expected.join(' ')) {
+      problems.push(`${url}: CSP ${name} is "${tokens?.join(' ') ?? '(missing)'}", expected "${expected.join(' ')}"`);
+    }
+  }
+  for (const name of ['script-src', 'style-src']) {
+    const tokens = directiveTokens(csp, name);
+    if (tokens === null || tokens.length === 0 || tokens.some((t) => !QUOTED_HASH_RE.test(t))) {
+      problems.push(`${url}: CSP ${name} must hold only quoted hash sources, found "${tokens?.join(' ') ?? '(missing)'}"`);
+    }
+  }
+  problems.push(...staleHashProblems(csp, html, url), ...staleStyleHashProblems(csp, html, url));
+  return problems;
+}
+
 function checkHeaders(url, headers, problems) {
   for (const [name, expected] of Object.entries(EXPECTED_HEADERS)) {
     const actual = headers.get(name);
@@ -177,6 +243,7 @@ async function run() {
   const targets = [
     { path: '/', expectStatus: 200 },
     { path: '/healthz', expectStatus: 200 },
+    { path: PAGE_PATH, expectStatus: 200 },
     astroAsset,
     stylesAsset,
     { path: LICENSES_PROBE_PATH, expectStatus: 200 },
@@ -214,6 +281,29 @@ async function run() {
         `${baseUrl}${NOT_FOUND_PROBE_PATH}: Cache-Control is "${notFoundCacheControl ?? '(missing)'}", expected "no-cache"`,
       );
     }
+  }
+
+  // The page /mcp-app/ carries the site-wide set (checkHeaders above already
+  // asserts DENY); its CSP must still forbid being framed.
+  const pageRes = results.get(PAGE_PATH);
+  if (pageRes) {
+    const pageCsp = pageRes.headers.get('content-security-policy') ?? '';
+    if (!/(^|;)\s*frame-ancestors 'none'(;|$)/.test(pageCsp)) {
+      problems.push(`${baseUrl}${PAGE_PATH}: CSP does not carry frame-ancestors 'none': ${pageCsp}`);
+    }
+  }
+
+  // The frame document: its own header set, with hashes matching the bytes served.
+  const frameUrl = `${baseUrl}${FRAME_PATH}`;
+  try {
+    const frameRes = await fetch(frameUrl);
+    console.log(`check-headers: GET ${frameUrl} -> ${frameRes.status}`);
+    if (frameRes.status !== 200) {
+      problems.push(`${frameUrl}: status is ${frameRes.status}, expected 200`);
+    }
+    problems.push(...frameHeaderProblems(frameUrl, frameRes.headers, await frameRes.text()));
+  } catch (err) {
+    problems.push(`${frameUrl}: request failed: ${err.message}`);
   }
 
   if (homePage) {

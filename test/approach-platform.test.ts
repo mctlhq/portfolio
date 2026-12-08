@@ -81,13 +81,15 @@ test('the diagram draws is-gate on the indices the devloop tool reports', { skip
   assert.deepEqual(nodes.flatMap((m, i) => (m[1] ? [i] : [])), expected);
 });
 
-test('the built site ships no .js file and /approach/ no extra script', { skip }, () => {
+test('the built site ships no .js file but the MCP App host script, and /approach/ no extra script', { skip }, () => {
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => {
       const p = path.join(dir, f);
       return statSync(p).isDirectory() ? walk(p) : [p];
     });
-  assert.deepEqual(walk(DIST).filter((f) => f.endsWith('.js')), []);
+  // ADR-0009: dist/mcp-app/host.js is the one allowed exception, bounded by scripts/check-dist.mjs.
+  const allowed = path.join(DIST, 'mcp-app', 'host.js');
+  assert.deepEqual(walk(DIST).filter((f) => f.endsWith('.js') && f !== allowed), []);
   const scripts = readFileSync(approachFile, 'utf8').match(/<script\b/g) ?? [];
   assert.ok(scripts.length <= 1, `found ${scripts.length} <script tags`);
 });

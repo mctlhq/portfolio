@@ -20,6 +20,7 @@ Senior platform engineer · AI-native delivery
 - [Work](https://dmitriimashkov.com/work/): the projects, one card each
 - [Approach](https://dmitriimashkov.com/approach/)
 - [Colophon](https://dmitriimashkov.com/colophon/): work journal and ADRs
+- [MCP](https://dmitriimashkov.com/mcp-app/): try the MCP App here or connect an assistant
 
 ## Get in touch
 

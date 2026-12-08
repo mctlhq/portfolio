@@ -19,6 +19,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MCP_FRAME_PATH } from '../src/lib/csp.ts';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST_DIR = path.join(ROOT, 'dist');
@@ -200,7 +201,10 @@ function pagePathnameFor(file, distDir) {
  * guarantee docs/link-check.md sells the script on.
  */
 export async function run({ distDir, origin }) {
-  const files = await walkHtmlFiles(distDir);
+  // The MCP App frame document is a script-driven view, not a page of links:
+  // its href templates are JavaScript text (ADR-0009).
+  const frameFile = path.join(distDir, ...MCP_FRAME_PATH.split('/'));
+  const files = (await walkHtmlFiles(distDir)).filter((f) => f !== frameFile);
   const problems = [];
   const skipped = new Map();
   let checked = 0;

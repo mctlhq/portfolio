@@ -236,6 +236,21 @@ export const ui = {
   workDetailsSummary: { en: 'Details', ru: 'Подробнее' },
   workMetricsLabel: { en: 'Repository metrics', ru: 'Метрики репозитория' },
   workPrivateRepo: { en: 'private repo', ru: 'приватный репозиторий' },
+  mcpPageTitle: { en: 'MCP: ask an assistant about this portfolio', ru: 'MCP: спросите ассистента об этом портфолио' },
+  mcpPageLede: {
+    en: 'This site has a public, read-only MCP endpoint. An AI assistant connected to it answers from the same data these pages are built from.',
+    ru: 'У этого сайта есть публичный MCP-эндпоинт только для чтения. Подключённый к нему ИИ-ассистент отвечает по тем же данным, из которых собраны эти страницы.',
+  },
+  mcpTryHeading: { en: 'Try it here', ru: 'Попробуйте здесь' },
+  mcpTryNote: {
+    en: 'The view below is the same one an assistant shows. It runs in your browser and needs no account.',
+    ru: 'Ниже тот же вид, который показывает ассистент. Он работает в вашем браузере и не требует учётной записи.',
+  },
+  mcpConnectHeading: { en: 'Connect your assistant', ru: 'Подключите своего ассистента' },
+  mcpToolsHeading: { en: 'What it can answer', ru: 'На что он отвечает' },
+  mcpNavLabel: { en: 'MCP', ru: 'MCP' },
+  mcpRateLimited: { en: 'Too many requests. Try again in a minute.', ru: 'Слишком много запросов. Повторите через минуту.' },
+  mcpAppBack: { en: 'Back', ru: 'Назад' },
   workPageTitle: { en: 'Work — Dmitrii Mashkov', ru: 'Work — Dmitrii Mashkov' },
 
   approachPageTitle: { en: 'Approach — Dmitrii Mashkov', ru: 'Approach — Dmitrii Mashkov' },

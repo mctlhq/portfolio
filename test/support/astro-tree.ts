@@ -16,10 +16,13 @@
 // test's own cleanup removes. The real astro.config.mjs is copied unchanged
 // as astro.config.base.mjs, so the build is otherwise the production one.
 //
+// worker/generated is symlinked too: src/pages/mcp-app/ reads the recorded
+// protocol module that `npm run catalog` writes there (ADR-0009).
+//
 // This file exports no test and registers nothing with node:test; it is
 // deliberately absent from the `npm test` file list in package.json.
 
-import { cp, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const CONFIG_WRAPPER = `import base from './astro.config.base.mjs';
@@ -38,4 +41,6 @@ export async function finishAstroTree(root: string, tmp: string): Promise<void> 
   await cp(path.join(root, 'tsconfig.json'), path.join(tmp, 'tsconfig.json'));
   await symlink(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'));
   await symlink(path.join(root, 'public'), path.join(tmp, 'public'));
+  await mkdir(path.join(tmp, 'worker'), { recursive: true });
+  await symlink(path.join(root, 'worker/generated'), path.join(tmp, 'worker/generated'));
 }

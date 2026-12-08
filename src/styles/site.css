@@ -841,6 +841,30 @@ table.cycles td:nth-child(9) {
   margin-block-end: var(--mctl-space-2);
 }
 
+/* MCP App page (/mcp-app/, ADR-0009): two paths side by side above 40rem. */
+.mcp-paths {
+  display: grid;
+  gap: var(--mctl-space-6);
+}
+@media (min-width: 40rem) {
+  .mcp-paths {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.mcp-paths > section {
+  min-width: 0;
+}
+#mcp-app iframe {
+  display: block;
+  width: 100%;
+  height: 480px;
+  border: 1px solid var(--surface-line);
+}
+.mcp-tools {
+  padding-inline-start: var(--mctl-space-4);
+}
+
 /* Print. Base.astro hardcodes data-theme="dark", which is unreadable on
  * paper, so print always uses a light palette regardless of the attribute.
  * Closed <details> bodies are forced visible so the printed page carries
