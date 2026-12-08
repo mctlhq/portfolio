@@ -80,6 +80,12 @@ One DevLoop cycle at a time in this repository.
 - Static output only. No client-side framework bundles. One inline script in
   `<head>` of at most 400 bytes for persisted language and theme preference;
   its SHA-256 is listed in the CSP.
+  One exception, ADR-0009: the page `/mcp-app/` loads one external module,
+  `/mcp-app/host.js`, the host bridge of the MCP App frame. It has no imports
+  and is at most 8192 bytes; `scripts/check-dist.mjs` fails the build on any
+  other `.js` file under `dist/`. The frame document `/mcp-app/view.html` is
+  the MCP App resource itself and carries its own inline script and style,
+  allowed by hashes in its own CSP, not the site's.
 - A failure to reach `localStorage` must cost persistence, never function.
   Reading it throws outright in a browser with site data blocked, so guard the
   read and the write each on their own and register the click listener where
