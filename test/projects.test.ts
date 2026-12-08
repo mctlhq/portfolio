@@ -165,7 +165,7 @@ test('seerrsense.ru.md carries the exact corrected summary and the new bullet, a
     '"Запросы медиа на естественном языке для Seerr через MCP: модель интерпретирует намерение, идентификаторы провайдеров остаются источником истины."',
   );
   assert.doesNotMatch(summary ?? '', /radarr|sonarr/i);
-  assert.match(source, /^- один апстрим — Seerr, и уже он управляет Radarr и Sonarr\s*$/m);
+  assert.match(source, /^- один источник — Seerr, и уже он управляет Radarr и Sonarr\s*$/m);
 });
 
 // -- issue-89 task 9(b): the six service links -------------------------------

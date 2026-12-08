@@ -148,3 +148,10 @@ test('none of the new colophon .astro files reference var(--font-editorial) or c
     assert.doesNotMatch(source, /class="lede"/, `${name} must not use class="lede"`);
   }
 });
+
+test('Q31: the colophon page has a gloss eyebrow immediately before the h1', () => {
+  assert.match(
+    indexAstro,
+    /<span class="eyebrow"><Lang en=\{ui\.colophonGloss\.en\} ru=\{ui\.colophonGloss\.ru\} \/><\/span>\s*<h1><Lang en=\{ui\.navColophon\.en\} ru=\{ui\.navColophon\.ru\} \/><\/h1>/,
+  );
+});

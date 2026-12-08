@@ -5,7 +5,7 @@ name: "mctl-api"
 group: platform
 order: 1
 repo: https://github.com/mctlhq/mctl-api
-stack: ["Go", "chi", "mcp-go", "OAuth 2.0 PKCE", "OpenAPI"]
+stack: ["Go", "chi", "mcp-go", "OAuth 2.1 PKCE", "OpenAPI"]
 summary: "API управляющего контура и MCP-сервер платформы mctl: каждая операция существует как REST и как MCP-инструмент."
 links:
   - label: "Документация"

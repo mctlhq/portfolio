@@ -338,17 +338,17 @@ test('dist/index.html carries contactIntro and each of the four contactItems tex
   }
   const decoded = decodeHtmlEntities(indexHtml);
   assert.ok(
-    decoded.includes('<span class="l en">Dmitrii Mashkov on Telegram — @dmitriimashkov</span>'),
+    decoded.includes('<span class="l en">Dmitrii Mashkov on Telegram — @MashkovD</span>'),
     'missing EN Telegram contact span',
   );
   assert.ok(
-    decoded.includes('<span class="l ru" lang="ru">Дмитрий Машков в Telegram — @dmitriimashkov</span>'),
+    decoded.includes('<span class="l ru" lang="ru">Дмитрий Машков в Telegram — @MashkovD</span>'),
     'missing RU Telegram contact span',
   );
   assert.equal(
-    decoded.split('href="https://t.me/dmitriimashkov"').length - 1,
+    decoded.split('href="https://t.me/MashkovD"').length - 1,
     1,
-    'expected exactly one anchor to https://t.me/dmitriimashkov',
+    'expected exactly one anchor to https://t.me/MashkovD',
   );
 });
 
@@ -414,7 +414,7 @@ test('dist/index.html carries exactly one application/ld+json block, which JSON.
   assert.deepEqual(person.sameAs, [
     'https://www.linkedin.com/in/dmitriimashkov',
     'https://github.com/mctlhq',
-    'https://t.me/dmitriimashkov',
+    'https://t.me/MashkovD',
   ]);
   assert.deepEqual(Object.keys(person).sort(), ['@type', 'alternateName', 'email', 'jobTitle', 'name', 'sameAs', 'url'].sort());
 
@@ -455,4 +455,15 @@ test('the old loyalty host appears on no built page', async () => {
 test('the resolved --font-display stack came from site.css, not mctl.css: it contains Onest Fallback', () => {
   assert.match(resolvedStack, /Onest Fallback/);
   assert.equal(customProperties.get('--font-display'), parseCustomProperties(siteCss).get('--font-display'));
+});
+
+test('Q31: the home stats block renders the attribution after the snapshot caption, and no availability copy', async () => {
+  const { indexHtml } = await builtTree();
+  assert.equal(indexHtml.split('class="stat-attribution"').length - 1, 1);
+  assert.ok(hasEnSpan(indexHtml, ui.statAttribution.en));
+  assert.ok(hasRuSpan(indexHtml, ui.statAttribution.ru));
+  assert.match(indexHtml, /class="stat-caption">[\s\S]*?<\/p>\s*<p class="stat-attribution"/);
+  for (const phrase of ['open to work', 'available for', 'consulting', 'открыт к работе', 'консалтинг']) {
+    assert.ok(!indexHtml.includes(phrase), phrase);
+  }
 });

@@ -136,3 +136,10 @@ test('CycleDiagram.astro takes its gate flags from platform.json, not a literal 
   assert.doesNotMatch(diagram, /GATE\s*=\s*\[/);
   assert.match(diagram, /import\s+platform\s+from\s+['"]\.\.\/data\/platform\.json['"]/);
 });
+
+test('Q31: the numbers disclosure renders the attribution right after the stat caption', () => {
+  assert.match(
+    approach,
+    /<p class="stat-caption">[\s\S]*?<\/p>\s*<p class="stat-attribution"><Lang en=\{ui\.statAttribution\.en\} ru=\{ui\.statAttribution\.ru\} \/><\/p>/,
+  );
+});

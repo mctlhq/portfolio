@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ui } from '../src/i18n/ui.ts';
+import { ui, stackChipUntranslated } from '../src/i18n/ui.ts';
 
 /**
  * Reports a problem for each index of `en`/`ru` (already known to be the
@@ -187,7 +187,7 @@ test('homeDescription carries the exact EN and RU copy', () => {
 
 test('heroEyebrow, ctaContact, aboutHeading and capabilitiesHeading carry their exact EN/RU values', () => {
   assert.equal(ui.heroEyebrow.en, 'Senior platform engineer · AI-native delivery');
-  assert.equal(ui.heroEyebrow.ru, 'Старший платформенный инженер · доставка с AI-агентами');
+  assert.equal(ui.heroEyebrow.ru, 'Старший платформенный инженер · разработка с AI-агентами');
 
   assert.equal(ui.ctaContact.en, 'Get in touch');
   assert.equal(ui.ctaContact.ru, 'Написать');
@@ -203,12 +203,12 @@ test('aboutParagraphs carries its exact three EN and three RU strings, in order'
   assert.deepEqual(ui.aboutParagraphs.en, [
     "Production engineering since 2017. Since 2021, backend and platform work for a global retail-trading fintech: high-availability services on AWS EKS and ECS, Kafka event streaming for market data and order flow, and transaction processing that cannot double-count a balance update. Since 2024 I also review architecture and code for several core financial microservices as the team's Java and Spring component mentor.",
     'Before that, four years of Python at a large retail chain — forecasting services and spatial data pipelines over PostGIS — the last of them leading a team of four engineers end to end, from prioritisation with the business to production rollout.',
-    'Since early 2026 I build and operate mctl.ai in the open: a multi-tenant Kubernetes platform where AI agents carry the delivery work and humans hold the gates. This site is one of the services running on it, and every cycle that changed it is recorded on the colophon.',
+    'I am the creator and sole engineer of mctl.ai, which I have built and operated in the open since early 2026: a multi-tenant Kubernetes platform where AI agents carry the delivery work and humans hold the gates. This site is one of the services running on it, and every cycle that changed it is recorded on the colophon.',
   ]);
   assert.deepEqual(ui.aboutParagraphs.ru, [
     'Продакшн-инженерия с 2017 года. С 2021 года — бэкенд и платформа для глобального финтеха розничного трейдинга: высокодоступные сервисы на AWS EKS и ECS, потоковая обработка рыночных данных и потока ордеров через Kafka, обработка транзакций, в которой изменение баланса невозможно применить дважды. С 2024 года дополнительно ревьюю архитектуру и код нескольких ключевых финансовых микросервисов как component mentor команды по Java и Spring.',
     'До этого — четыре года Python в крупной розничной сети: сервисы прогнозирования и конвейеры пространственных данных на PostGIS. Последний из них — с командой из четырёх инженеров, от приоритизации с бизнесом до выката в продакшн.',
-    'С начала 2026 года строю и эксплуатирую mctl.ai в открытую: мультитенантную платформу на Kubernetes, где доставку ведут AI-агенты, а люди стоят на контрольных точках. Этот сайт — один из сервисов на ней, и каждый изменивший его цикл записан в колофоне.',
+    'Я создатель и единственный инженер mctl.ai: с начала 2026 года строю и эксплуатирую в открытую мультитенантную платформу на Kubernetes, где разработку ведут AI-агенты, а люди стоят на контрольных точках. Этот сайт — один из сервисов на ней, и каждый изменивший его цикл записан в колофоне.',
   ]);
 });
 
@@ -262,13 +262,13 @@ test('contactItems carries its exact four { label, href, text } entries per lang
     { label: 'Email', href: 'mailto:hello@dmitriimashkov.com', text: 'hello@dmitriimashkov.com' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/dmitriimashkov', text: 'linkedin.com/in/dmitriimashkov' },
     { label: 'GitHub', href: 'https://github.com/mctlhq', text: 'github.com/mctlhq' },
-    { label: 'Telegram', href: 'https://t.me/dmitriimashkov', text: 'Dmitrii Mashkov on Telegram — @dmitriimashkov' },
+    { label: 'Telegram', href: 'https://t.me/MashkovD', text: 'Dmitrii Mashkov on Telegram — @MashkovD' },
   ]);
   assert.deepEqual(ui.contactItems.ru, [
     { label: 'Почта', href: 'mailto:hello@dmitriimashkov.com', text: 'hello@dmitriimashkov.com' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/dmitriimashkov', text: 'linkedin.com/in/dmitriimashkov' },
     { label: 'GitHub', href: 'https://github.com/mctlhq', text: 'github.com/mctlhq' },
-    { label: 'Telegram', href: 'https://t.me/dmitriimashkov', text: 'Дмитрий Машков в Telegram — @dmitriimashkov' },
+    { label: 'Telegram', href: 'https://t.me/MashkovD', text: 'Дмитрий Машков в Telegram — @MashkovD' },
   ]);
   for (let i = 0; i < ui.contactItems.en.length; i += 1) {
     assert.equal(ui.contactItems.en[i].href, ui.contactItems.ru[i].href, `contactItems[${i}].href must match across languages`);
@@ -300,5 +300,33 @@ test('Q20: run and stack items name Valkey, MinIO and OpenTelemetry at indices 3
   for (const items of [ui.detailsRunItems.ru, ui.detailsStackItems.ru]) {
     assert.equal(items[3], ru3);
     assert.equal(items[4], ru4);
+  }
+});
+
+test('Q31 copy: subline, attribution, gloss and OAuth 2.1 chips', () => {
+  assert.equal(ui.heroSubline.en, "I build and run a developer platform where a GitHub issue becomes a reviewed proposal, an agent's pull request, a release and a deployment — with humans at the gates, not at the keyboard.");
+  assert.equal(ui.heroSubline.ru, 'Я строю и эксплуатирую платформу разработки, где GitHub-issue становится проверенным предложением, pull request агента, релизом и деплоем — люди стоят на контрольных точках, а не за клавиатурой.');
+  assert.equal(ui.statAttribution.en, 'Counted across the whole mctlhq organization, including commits written by AI agents in the DevLoop. Not a personal count.');
+  assert.equal(ui.statAttribution.ru, 'Посчитано по всей организации mctlhq, включая коммиты, написанные AI-агентами в DevLoop. Это не личный счётчик.');
+  assert.deepEqual(ui.colophonGloss, { en: 'work journal and ADRs', ru: 'журнал работы и ADR' });
+  assert.ok(stackChipUntranslated.has('OAuth 2.1') && stackChipUntranslated.has('OAuth 2.1 PKCE'));
+  assert.ok(!stackChipUntranslated.has('OAuth 2.0') && !stackChipUntranslated.has('OAuth 2.0 PKCE'));
+});
+
+test('Q31: no stale Telegram handle or OAuth 2.0 under src/ and public/', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const walk = async (dir: string): Promise<string[]> => {
+    const out: string[] = [];
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const f = `${dir}/${e.name}`;
+      if (e.isDirectory()) out.push(...(await walk(f)));
+      else if (/\.(ts|astro|md|mjs|json|txt|css|svg)$/.test(e.name)) out.push(f);
+    }
+    return out;
+  };
+  for (const f of [...(await walk('src')), ...(await walk('public'))]) {
+    const t = await readFile(f, 'utf8');
+    assert.ok(!t.includes('t.me/dmitriimashkov'), `${f} has the old Telegram URL`);
+    if (f.startsWith('src')) assert.ok(!t.includes('OAuth 2.0'), `${f} says OAuth 2.0`);
   }
 });

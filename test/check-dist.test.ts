@@ -210,7 +210,7 @@ const VALID_HOME_GRAPH = {
       sameAs: [
         'https://www.linkedin.com/in/dmitriimashkov',
         'https://github.com/mctlhq',
-        'https://t.me/dmitriimashkov',
+        'https://t.me/MashkovD',
       ],
     },
     { '@type': 'WebSite', name: 'Dmitrii Mashkov', url: 'https://dmitriimashkov.com/', inLanguage: 'en' },

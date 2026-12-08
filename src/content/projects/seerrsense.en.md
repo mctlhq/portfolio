@@ -14,5 +14,5 @@ links:
 
 - OAuth for both Claude and ChatGPT
 - per-user connections
-- directory submissions
+- directory submissions filed, under review
 - one upstream: Seerr, which is what drives Radarr and Sonarr

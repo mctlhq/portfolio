@@ -306,7 +306,7 @@ const HOME_WEBSITE_KEYS = ['@type', 'name', 'url', 'inLanguage'];
 const HOME_SAME_AS = [
   'https://www.linkedin.com/in/dmitriimashkov',
   'https://github.com/mctlhq',
-  'https://t.me/dmitriimashkov',
+  'https://t.me/MashkovD',
 ];
 
 /**
