@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.68](https://github.com/mctlhq/portfolio/compare/0.1.67...0.1.68) (2026-12-08)
+
+
+### Features
+
+* **agents:** issue-250-q30-the-mcp-answers-who-the-author-is-an ([5815861](https://github.com/mctlhq/portfolio/commit/5815861651bfb80026d23cd809f780c0609bde30))
+* **agents:** issue-250-q30-the-mcp-answers-who-the-author-is-an ([a1f8dcb](https://github.com/mctlhq/portfolio/commit/a1f8dcb361606c1a7c586db9be109075d4984210))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 251 ([53d8244](https://github.com/mctlhq/portfolio/commit/53d8244290bf105472128817635101374fe149ea))
+* **journal:** close cycle 251 ([9b7363a](https://github.com/mctlhq/portfolio/commit/9b7363a7b1bb43f78f4dd0b712f87581d3f5f2fd))
+
 ## [0.1.67](https://github.com/mctlhq/portfolio/compare/0.1.66...0.1.67) (2026-12-08)
 
 
