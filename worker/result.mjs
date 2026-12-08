@@ -27,3 +27,8 @@ export function typedError(code, extra = {}) {
     structuredContent: payload,
   };
 }
+
+// MCP Apps (SEP-1865), specification revision 2026-01-26 (ADR-0008).
+export const APP_URI = 'ui://portfolio/app';
+export const APP_MIME = 'text/html;profile=mcp-app';
+export const MCP_APPS_SPEC = '2026-01-26';

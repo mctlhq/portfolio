@@ -3,9 +3,15 @@
 // 0.1.63, without loading the SDK, zod or a JSON Schema validator: the
 // `initialize` and `tools/list` results are strings recorded at build time
 // (scripts/build-mcp-catalog.mjs -> generated/protocol.mjs) and spliced in.
+// resources/* serves the MCP App view the same way (also in generated/protocol.mjs).
 
 import {
+  APP_URI,
   INIT_CAPABILITIES,
+  RESOURCES_LIST_RESULT,
+  RESOURCE_READ_ERRORS,
+  RESOURCE_READ_RESULT,
+  RESOURCE_TEMPLATES_LIST_RESULT,
   INSTRUCTIONS,
   LATEST_PROTOCOL_VERSION,
   SERVER_NAME,
@@ -101,6 +107,20 @@ function answer(msg, getCatalog, digest) {
       if (!params || typeof params.name !== 'string') return failure(id, -32603, 'Internal error');
       const text = callTool(params, getCatalog(), digest);
       return text === null ? failure(id, -32603, 'Internal error') : success(id, text);
+    }
+    case 'resources/list':
+      return success(id, RESOURCES_LIST_RESULT);
+    case 'resources/templates/list':
+      return success(id, RESOURCE_TEMPLATES_LIST_RESULT);
+    case 'resources/read': {
+      // String splices only (ADR-0008): no catalog parse, no client capability read.
+      if (!params || typeof params.uri !== 'string') {
+        const e = RESOURCE_READ_ERRORS.invalid;
+        return failure(id, e.code, e.message);
+      }
+      if (params.uri === APP_URI) return success(id, RESOURCE_READ_RESULT);
+      const e = RESOURCE_READ_ERRORS.unknown;
+      return failure(id, e.code, `${e.before}${params.uri}${e.after}`);
     }
     case 'ping':
       return success(id, '{}');

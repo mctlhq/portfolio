@@ -1,5 +1,5 @@
 // Child process for test/mcp-cold-start.test.ts. Not a test file.
-//   node mcp-cold.mjs <module path> <initialize|tools/list|get_project>
+//   node mcp-cold.mjs <module path> <initialize|tools/list|get_project|resources/read|resources/list>
 // Prints {"importUs":n,"requestUs":n} (user + system CPU microseconds).
 // Request and Response are built before the window opens: in workerd they are
 // runtime built-ins, and Node's lazy undici load must not be charged to
@@ -18,6 +18,10 @@ const bodies = {
     jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'portfolio_get_project', arguments: { slug: 'mctl-api' } },
   },
+  'resources/read': {
+    jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'ui://portfolio/app' },
+  },
+  'resources/list': { jsonrpc: '2.0', id: 1, method: 'resources/list' },
 };
 const request = new Request('https://dmitriimashkov.com/mcp', {
   method: 'POST',
