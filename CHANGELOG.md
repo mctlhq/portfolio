@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.69](https://github.com/mctlhq/portfolio/compare/0.1.68...0.1.69) (2026-12-08)
+
+
+### Features
+
+* **agents:** issue-253-q32-the-mcp-serves-an-mcp-app-projects-a ([ac7830c](https://github.com/mctlhq/portfolio/commit/ac7830c43c5ef6dabaea53ada3bb588fbcd1cef3))
+* **agents:** issue-253-q32-the-mcp-serves-an-mcp-app-projects-a ([e194edb](https://github.com/mctlhq/portfolio/commit/e194edb2206f2d72581497e58ee055fcba4dcd2a))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 250 ([a54d2bc](https://github.com/mctlhq/portfolio/commit/a54d2bcfc5799acefc49a026137272b0b0bdfab5))
+* **journal:** close cycle 250 ([a2e4a20](https://github.com/mctlhq/portfolio/commit/a2e4a20b4d8f235ffa26e4280168b87304cf3526))
+
 ## [0.1.68](https://github.com/mctlhq/portfolio/compare/0.1.67...0.1.68) (2026-12-08)
 
 
