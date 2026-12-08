@@ -1,4 +1,5 @@
-// R2, R8, R9: the dispatcher answers what the frozen 0.1.63 handler answered.
+// R2, R8, R9: the dispatcher answers what the frozen 0.1.63 handler answered, structurally
+// for transport and error shape (byte identity was dropped in #250; see mcp-compat.test.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Validator } from '@cfworker/json-schema';
@@ -72,7 +73,7 @@ test('the __proto__ case carries an own __proto__ key', () => {
   assert.ok(JSON.stringify(c.body).includes('"__proto__"'));
 });
 
-// Seven tools since #238 (and a longer `instructions` text, blanked below):
+// Eight tools since #250 (and a longer `instructions` text, blanked below):
 // tools/list is covered by test/mcp-fixtures.test.ts instead.
 //
 // `extra __proto__ key` is a documented deviation since #248: the 0.1.63
@@ -134,12 +135,13 @@ test('an own __proto__ key is refused, unlike in the 0.1.63 handler', async () =
   assert.ok(other.json.result.content[0].text.startsWith('MCP error -32602: '));
 });
 
-test('successful bodies are byte-identical text (single requests)', async () => {
+test('portfolio_overview results are unchanged from the 0.1.63 handler', async () => {
   const { handler, baseline } = await both();
-  for (const c of cases.filter((x) => /^(get|overview|list|metrics|ping|tools)/.test(x.name) && !x.headers && !isExempt(x) && !x.name.includes('initialize'))) {
+  for (const args of [{ lang: 'en' }, { lang: 'ru' }, {}, undefined]) {
+    const c = { name: `overview ${JSON.stringify(args)}`, body: call('portfolio_overview', args) };
     const a = await ask(baseline, c);
     const b = await ask(handler, c);
-    if (a.res.status === 200 && !a.json?.error && !a.json?.result?.isError) assert.equal(b.text, a.text, c.name);
+    assert.deepEqual(b.json.result, a.json.result, c.name);
   }
 });
 

@@ -61,6 +61,8 @@ Issue #237 moved that work to build time. The SDK, run once by `scripts/build-mc
 
 The rule that follows: the Worker's request path carries no dependency whose cold cost has not been measured. Adding one needs a cold-start measurement in `test/mcp-cold-start.test.ts` first.
 
+Compatibility rule (issue #250). A release may add tools, input properties and output properties, and may change descriptions, instructions and error texts. Against the `tools/list` recorded from the previous release in `test/fixtures/`, no tool, no input property and no output property may be removed or change type, no optional input may become required, no new input may be required, and the results of every tool that release listed must still validate against that release's output schemas. `test/mcp-compat.test.ts` enforces it. A cycle that changes `tools/list` first records the current release's `tools/list` next to the existing fixtures. The cold-start comparison still runs against the frozen 0.1.63 handler.
+
 </div>
 
 <div class="l ru" lang="ru">
@@ -76,6 +78,8 @@ The rule that follows: the Worker's request path carries no dependency whose col
 Issue #237 перенёс эту работу на этап сборки. SDK один раз запускается в `scripts/build-mcp-catalog.mjs` и записывает результаты `initialize` и `tools/list`, а запросы обслуживает небольшой диспетчер без SDK и zod. Бандл теперь весит 39,19 КиБ. В тесте холодного старта один запрос в новом процессе стоит от 5,3 до 7,7 мс против 40,3–43,4 мс у обработчика 0.1.63 (медианы по пяти процессам на метод), измерено в одном прогоне на 8-ядерной Linux x64 песочнице.
 
 Правило, которое из этого следует: на пути запроса Worker'а нет зависимостей, чья стоимость холодного старта не измерена. Чтобы добавить такую зависимость, сначала нужно измерение холодного старта в `test/mcp-cold-start.test.ts`.
+
+Правило совместимости (issue #250). Релиз может добавлять инструменты, входные и выходные свойства и менять описания, инструкции и тексты ошибок. По сравнению с `tools/list` предыдущего релиза, записанным в `test/fixtures/`, ни один инструмент, ни одно входное и ни одно выходное свойство не удаляется и не меняет тип, ни один необязательный вход не становится обязательным, ни один новый вход не обязателен, а результаты каждого инструмента, объявленного в том релизе, по-прежнему проходят проверку по его выходным схемам. Это проверяет `test/mcp-compat.test.ts`. Цикл, который меняет `tools/list`, сначала записывает `tools/list` текущего релиза рядом с существующими фикстурами. Сравнение холодного старта по-прежнему идёт с замороженным обработчиком 0.1.63.
 
 </div>
 

@@ -1,4 +1,5 @@
-// R3: initialize and tools/list are byte-identical to release 0.1.63.
+// initialize equals release 0.1.63 apart from version and instructions; tools/list is
+// checked for order and parameter descriptions (compatibility: test/mcp-compat.test.ts).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -10,12 +11,18 @@ const fixture = (name: string) => readFileSync(`${ROOT}test/fixtures/mcp-0.1.63/
 const PLACEHOLDER = '<version>';
 const neutral = (result: any) => JSON.stringify({ ...result, serverInfo: { ...result.serverInfo, version: PLACEHOLDER } });
 
-const R14_INSTRUCTIONS = `Public, read-only catalog of Dmitrii Mashkov's portfolio at dmitriimashkov.com.
+const INSTRUCTIONS = `Public, read-only catalog of Dmitrii Mashkov's portfolio at dmitriimashkov.com.
 No key and no login: connect and call. Nothing here changes anything.
 
-Start with portfolio_overview. Use portfolio_list_projects to find a project
-and portfolio_get_project with its slug for the detail. Every project carries
-page_url, the published page where a person can check what you tell them.
+Start with portfolio_overview. For who the author is, what he does, how he
+works and how to reach him, call portfolio_get_profile: it returns the home
+page's own text and contact links, each block with source_url.
+
+Use portfolio_list_projects to find a project and portfolio_get_project with
+its slug for the detail. Every project carries page_url, the published page
+where a person can check what you tell them. In portfolio_get_project,
+private: true is the card's "private repo" label: the project's source
+repository is not public.
 portfolio_metrics returns each number with its source, its method and the
 time it was measured; quote that time, not today's date.
 
@@ -32,10 +39,10 @@ test('initialize result equals the 0.1.63 fixture apart from serverInfo.version 
   const { result } = (await res.json()) as any;
   const blank = (r: any) => neutral({ ...r, instructions: '' });
   assert.equal(blank(result), blank(JSON.parse(fixture('initialize.json'))));
-  assert.equal(result.instructions, R14_INSTRUCTIONS);
+  assert.equal(result.instructions, INSTRUCTIONS);
 });
 
-test('tools/list keeps the 0.1.63 tools byte for byte and appends the three new ones', async () => {
+test('tools/list lists the eight tools in order, with the exact parameter descriptions', async () => {
   const { handler } = await makeHandler();
   const res: Response = await handler.fetch(
     post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { 'mcp-protocol-version': '2025-11-25' }),
@@ -43,11 +50,9 @@ test('tools/list keeps the 0.1.63 tools byte for byte and appends the three new 
   );
   const text = await res.text();
   assert.ok(text.includes(TOOLS_LIST_RESULT));
-  const old = fixture('tools-list.json');
-  assert.ok(old.endsWith(']}'));
-  assert.ok(TOOLS_LIST_RESULT.startsWith(`${old.slice(0, -2)},`));
+  const { tools } = JSON.parse(TOOLS_LIST_RESULT);
   assert.deepEqual(
-    JSON.parse(TOOLS_LIST_RESULT).tools.map((t: any) => t.name),
+    tools.map((t: any) => t.name),
     [
       'portfolio_overview',
       'portfolio_list_projects',
@@ -56,6 +61,21 @@ test('tools/list keeps the 0.1.63 tools byte for byte and appends the three new 
       'portfolio_get_architecture',
       'portfolio_get_devloop',
       'portfolio_get_principles',
+      'portfolio_get_profile',
     ],
   );
+  const DESCRIPTION = {
+    lang: 'Language of the returned text: en or ru. Default: en.',
+    group:
+      'Which section of the Work page to list: platform is the Platform section, product is the Products section. Omit for both.',
+    slug: 'Project slug from portfolio_list_projects: lowercase letters, digits and hyphens, at most 64 characters.',
+  } as Record<string, string>;
+  let seen = 0;
+  for (const tool of tools) {
+    for (const [key, schema] of Object.entries<any>(tool.inputSchema.properties)) {
+      assert.equal(schema.description, DESCRIPTION[key], `${tool.name}.${key}`);
+      seen += 1;
+    }
+  }
+  assert.equal(seen, 7 + 1 + 1, 'lang in seven tools, group once, slug once');
 });

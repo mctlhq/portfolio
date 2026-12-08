@@ -7,7 +7,7 @@ import { callTool, makeHandler, rpc } from './support/mcp.ts';
 
 const DESCRIPTIONS: Record<string, string> = {
   portfolio_overview:
-    "Who Dmitrii Mashkov is and what this site contains: role, thesis, the site's pages and where to connect.",
+    "Who Dmitrii Mashkov is in one line and what this site contains: name, role, thesis, the site's pages, the addresses of this MCP server and of llms.txt, the release and the content digest. For his background, how he works and how to reach him, call portfolio_get_profile.",
   portfolio_list_projects:
     'List the projects shown on the Work page, in page order, each with its slug, summary, stack and the URL of its published card. Optionally filter by group.',
   portfolio_get_project:
@@ -20,13 +20,21 @@ const DESCRIPTIONS: Record<string, string> = {
     'How a change travels through the DevLoop: the ten steps in order, which of them are gates, who acts at each step (human, agent or automation) and what each step leaves behind, each with the URL of the page section that states it.',
   portfolio_get_principles:
     'The rules that constrain the platform: the gate rules and the proven open-source stack shown on the Approach page, each with the URL of the page section that states it.',
+  portfolio_get_profile:
+    'Who Dmitrii Mashkov is, what he does, how he works and how to reach him: the Who I am, What I do, How I work and Get in touch sections of the home page, verbatim, each with the URL of the section that states it.',
 };
 const INSTRUCTIONS = `Public, read-only catalog of Dmitrii Mashkov's portfolio at dmitriimashkov.com.
 No key and no login: connect and call. Nothing here changes anything.
 
-Start with portfolio_overview. Use portfolio_list_projects to find a project
-and portfolio_get_project with its slug for the detail. Every project carries
-page_url, the published page where a person can check what you tell them.
+Start with portfolio_overview. For who the author is, what he does, how he
+works and how to reach him, call portfolio_get_profile: it returns the home
+page's own text and contact links, each block with source_url.
+
+Use portfolio_list_projects to find a project and portfolio_get_project with
+its slug for the detail. Every project carries page_url, the published page
+where a person can check what you tell them. In portfolio_get_project,
+private: true is the card's "private repo" label: the project's source
+repository is not public.
 portfolio_metrics returns each number with its source, its method and the
 time it was measured; quote that time, not today's date.
 
@@ -81,7 +89,14 @@ test('unknown slug is a typed tool error, not a protocol error', async () => {
   const { json } = await callTool(handler, 'portfolio_get_project', { slug: 'nope' });
   assert.equal(json.error, undefined);
   assert.equal(json.result.isError, true);
-  assert.deepEqual(json.result.structuredContent, { error: { code: 'not_found' } });
+  assert.deepEqual(json.result.structuredContent, {
+    error: {
+      code: 'not_found',
+      message: 'No project has this slug. portfolio_list_projects lists every slug.',
+      slug: 'nope',
+    },
+  });
+  assert.equal(json.result.content[0].text, JSON.stringify(json.result.structuredContent));
 });
 
 test('unknown tool and extra properties are never a success', async () => {
@@ -121,4 +136,25 @@ test('text content equals the structured content', async () => {
     assert.equal(r.content[0].type, 'text');
     assert.equal(r.content[0].text, JSON.stringify(r.structuredContent), name);
   }
+});
+
+test('input errors name the allowed values', async () => {
+  const prefix = (name: string) => `MCP error -32602: Input validation error: Invalid arguments for tool ${name}: `;
+  const text = async (name: string, args: object) => {
+    const { json } = await callTool(handler, name, args);
+    assert.equal(json.result.isError, true);
+    return json.result.content[0].text;
+  };
+  assert.equal(
+    await text('portfolio_overview', { lang: 'de' }),
+    `${prefix('portfolio_overview')}invalid lang: expected one of en, ru`,
+  );
+  assert.equal(
+    await text('portfolio_list_projects', { group: 'x' }),
+    `${prefix('portfolio_list_projects')}invalid group: expected one of platform, product`,
+  );
+  const slugText =
+    'invalid slug: expected lowercase letters, digits and hyphens (^[a-z0-9-]+$), at most 64 characters';
+  assert.equal(await text('portfolio_get_project', { slug: 'Bad Slug' }), `${prefix('portfolio_get_project')}${slugText}`);
+  assert.equal(await text('portfolio_get_project', { slug: 'a'.repeat(65) }), `${prefix('portfolio_get_project')}${slugText}`);
 });

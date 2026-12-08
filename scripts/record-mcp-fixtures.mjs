@@ -6,10 +6,25 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog } from './build-mcp-catalog.mjs';
-import { createHandler } from '../test/support/mcp-baseline-0.1.63/index.mjs';
+import { readFile } from 'node:fs/promises';
+import { buildCatalog, buildProtocol } from './build-mcp-catalog.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+// --current records the tools/list of the tree as it is, as the previous
+// release's fixture for the compatibility rule (ADR-0007), into
+// test/fixtures/mcp-<package.json version>/tools-list.json.
+if (process.argv.includes('--current')) {
+  const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const { list } = await buildProtocol();
+  const out = path.join(root, `test/fixtures/mcp-${version}`);
+  await mkdir(out, { recursive: true });
+  await writeFile(path.join(out, 'tools-list.json'), JSON.stringify(list));
+  console.log(`record-mcp-fixtures: wrote test/fixtures/mcp-${version}/tools-list.json`);
+  process.exit(0);
+}
+
+const { createHandler } = await import('../test/support/mcp-baseline-0.1.63/index.mjs');
 const built = await buildCatalog({ root });
 const handler = createHandler({ catalogJson: built.text, contentDigest: built.digest });
 const env = { MCP_RATE_LIMITER: { limit: async () => ({ success: true }) } };

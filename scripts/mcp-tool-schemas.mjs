@@ -10,8 +10,18 @@ import { READ_ONLY } from '../worker/result.mjs';
 // The recorded protocol never runs a handler.
 const placeholder = async () => ({ content: [] });
 
-const lang = z.enum(['en', 'ru']).optional();
+const lang = z.enum(['en', 'ru']).optional().describe('Language of the returned text: en or ru. Default: en.');
 const group = z.enum(['platform', 'product']);
+const groupInput = group
+  .optional()
+  .describe(
+    'Which section of the Work page to list: platform is the Platform section, product is the Products section. Omit for both.',
+  );
+const slug = z
+  .string()
+  .max(64)
+  .regex(/^[a-z0-9-]+$/)
+  .describe('Project slug from portfolio_list_projects: lowercase letters, digits and hyphens, at most 64 characters.');
 
 const listItem = {
   slug: z.string(),
@@ -50,7 +60,7 @@ export function registerToolDefinitions(server) {
     'portfolio_list_projects',
     {
       description: DESCRIPTIONS.portfolio_list_projects,
-      inputSchema: z.object({ lang, group: group.optional() }).strict(),
+      inputSchema: z.object({ lang, group: groupInput }).strict(),
       outputSchema: z.object({ projects: z.array(z.object(listItem)) }),
       annotations: READ_ONLY,
     },
@@ -61,9 +71,7 @@ export function registerToolDefinitions(server) {
     'portfolio_get_project',
     {
       description: DESCRIPTIONS.portfolio_get_project,
-      inputSchema: z
-        .object({ slug: z.string().max(64).regex(/^[a-z0-9-]+$/), lang })
-        .strict(),
+      inputSchema: z.object({ slug, lang }).strict(),
       outputSchema: z.object({
         ...listItem,
         highlights: z.array(z.string()),
@@ -145,6 +153,29 @@ export function registerToolDefinitions(server) {
       description: DESCRIPTIONS.portfolio_get_principles,
       inputSchema: z.object({ lang }).strict(),
       outputSchema: z.object({ gates: z.array(sourced), stack: z.array(sourced) }),
+      annotations: READ_ONLY,
+    },
+    placeholder,
+  );
+
+  server.registerTool(
+    'portfolio_get_profile',
+    {
+      description: DESCRIPTIONS.portfolio_get_profile,
+      inputSchema: z.object({ lang }).strict(),
+      outputSchema: z.object({
+        about: z.object({ paragraphs: z.array(z.string()), source_url: z.string() }),
+        capabilities: z.object({
+          items: z.array(z.object({ term: z.string(), body: z.string() })),
+          source_url: z.string(),
+        }),
+        how_i_work: z.object({ items: z.array(z.string()), source_url: z.string() }),
+        contacts: z.object({
+          items: z.array(z.object({ label: z.string(), url: z.string(), text: z.string() })),
+          source_url: z.string(),
+        }),
+        contact_note: z.object({ text: z.string(), source_url: z.string() }),
+      }),
       annotations: READ_ONLY,
     },
     placeholder,

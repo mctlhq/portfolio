@@ -24,7 +24,7 @@ async function connect() {
 test('new tools: schemas, annotations and results in en, ru and default', async () => {
   const { client } = await connect();
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.slice(4).map((t) => t.name), NEW_TOOLS);
+  assert.deepEqual(tools.slice(4, 7).map((t) => t.name), NEW_TOOLS);
   const projects: any = await client.callTool({ name: 'portfolio_list_projects', arguments: { group: 'platform' } });
   const listed = projects.structuredContent.projects;
 
