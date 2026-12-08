@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.67](https://github.com/mctlhq/portfolio/compare/0.1.66...0.1.67) (2026-12-08)
+
+
+### Features
+
+* **agents:** issue-251-q31-correct-the-site-copy-telegram-handl ([191d490](https://github.com/mctlhq/portfolio/commit/191d4909be727ec99cdd7eaa56339443b4ae664b))
+
+
+### Bug Fixes
+
+* **agents:** issue-251-q31-correct-the-site-copy-telegram-handl ([29bd495](https://github.com/mctlhq/portfolio/commit/29bd49510161f1c461de3f415da74cd93f5e66a5))
+
 ## [0.1.66](https://github.com/mctlhq/portfolio/compare/0.1.65...0.1.66) (2026-12-07)
 
 
