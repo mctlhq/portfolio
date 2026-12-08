@@ -9,6 +9,15 @@ RUN HASHES="$(cat /app/csp-script-src.txt)" \
  && grep -qE "script-src 'self' 'sha(256|384|512)-[A-Za-z0-9+/]+={0,2}'" security-headers.rendered.conf \
  && ! grep -qE "(^|[^'])sha(256|384|512)-" security-headers.rendered.conf \
  && ! grep -q "__SCRIPT_SRC_HASHES__" security-headers.rendered.conf
+# The frame document of the MCP App page has its own header file (ADR-0009).
+RUN node scripts/csp-hash.mjs --frame > /app/csp-frame.txt \
+ && SCRIPTS="$(sed -n 1p /app/csp-frame.txt)" \
+ && STYLES="$(sed -n 2p /app/csp-frame.txt)" \
+ && sed -e "s|__MCP_FRAME_SCRIPT_HASHES__|${SCRIPTS}|g" -e "s|__MCP_FRAME_STYLE_HASHES__|${STYLES}|g" security-headers-mcp-frame.conf > security-headers-mcp-frame.rendered.conf \
+ && grep -qE "script-src ('sha(256|384|512)-[A-Za-z0-9+/]+={0,2}' ?)+;" security-headers-mcp-frame.rendered.conf \
+ && grep -qE "style-src ('sha(256|384|512)-[A-Za-z0-9+/]+={0,2}' ?)+;" security-headers-mcp-frame.rendered.conf \
+ && ! grep -qE "(^|[^'])sha(256|384|512)-" security-headers-mcp-frame.rendered.conf \
+ && ! grep -q "__MCP_FRAME_" security-headers-mcp-frame.rendered.conf
 
 # nginx-unprivileged runs as uid 101 and keeps its pid and temp files under
 # /tmp, so the container needs no capabilities and works with a read-only
@@ -18,6 +27,7 @@ RUN HASHES="$(cat /app/csp-script-src.txt)" \
 FROM nginx/nginx-unprivileged:1.31.9-alpine@sha256:60214a103e6f38e953ff957f34b1f2e97a9db801ab2df3821da955d0fe6cadd6
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/security-headers.rendered.conf /etc/nginx/security-headers.conf
+COPY --from=builder /app/security-headers-mcp-frame.rendered.conf /etc/nginx/security-headers-mcp-frame.conf
 COPY --from=builder /app/dist/ /usr/share/nginx/html/
 USER 101:101
 # The config test writes nginx.pid and temp directories into /tmp; clear them

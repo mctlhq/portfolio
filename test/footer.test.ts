@@ -41,3 +41,8 @@ test('data-release is the final attribute on the version anchor', () => {
 test('the version anchor renders {pkg.version} as its text content', () => {
   assert.match(source, /<a href=\{releaseTagUrl\} data-release>\{pkg\.version\}<\/a>/);
 });
+
+test('the footer carries exactly one link to the MCP App page, labelled with the mcpNavLabel pair', () => {
+  assert.equal((source.match(/<a href="\/mcp-app\/">/g) ?? []).length, 1);
+  assert.match(source, /<a href="\/mcp-app\/">\s*<Lang en=\{ui\.mcpNavLabel\.en\} ru=\{ui\.mcpNavLabel\.ru\} \/>\s*<\/a>/);
+});

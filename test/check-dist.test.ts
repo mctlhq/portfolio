@@ -468,3 +468,78 @@ test('MCP catalog: differing bytes, a wrong digest, a missing file and a differi
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+// Issue #254 (ADR-0009): exactly one .js file is allowed under dist/,
+// dist/mcp-app/host.js, within 8192 bytes and loading nothing; checkMcpAppPage()
+// guards the static HTML of /mcp-app/ and the identity of the frame document.
+const HOST_JS = 'export function bootHost() {}\n';
+const TOOLS = ['portfolio_overview', 'portfolio_list_projects'];
+const FRAME_TEXT = '<!doctype html><title>frame</title>';
+
+async function makeAppFixture(
+  opts: { hostJs?: string; extraJs?: string; page?: string; frame?: string } = {},
+): Promise<string> {
+  const tmp = await makeMcpFixture({});
+  await mkdir(path.join(tmp, 'dist/mcp-app'), { recursive: true });
+  if (opts.hostJs !== undefined) await writeFile(path.join(tmp, 'dist/mcp-app/host.js'), opts.hostJs, 'utf8');
+  if (opts.extraJs !== undefined) await writeFile(path.join(tmp, 'dist/other.js'), opts.extraJs, 'utf8');
+  await writeFile(
+    path.join(tmp, 'dist/mcp-app/index.html'),
+    opts.page ??
+      '<html><body><a href="/work/">Work</a><p><code>https://dmitriimashkov.com/mcp</code></p><ul>' +
+        TOOLS.map((t) => `<li><code>${t}</code></li>`).join('') +
+        '</ul></body></html>',
+    'utf8',
+  );
+  await writeFile(path.join(tmp, 'dist/mcp-app/view.html'), opts.frame ?? FRAME_TEXT, 'utf8');
+  await writeFile(
+    path.join(tmp, 'worker/generated/protocol.mjs'),
+    `export const TOOL_NAMES = ${JSON.stringify(TOOLS)};\n` +
+      `export const APP_URI = 'ui://portfolio/app';\n` +
+      `export const RESOURCE_READ_RESULT = ${JSON.stringify(JSON.stringify({ contents: [{ text: FRAME_TEXT }] }))};\n`,
+    'utf8',
+  );
+  return tmp;
+}
+
+async function appProblems(opts: Parameters<typeof makeAppFixture>[0]): Promise<string> {
+  const tmp = await makeAppFixture(opts);
+  try {
+    return runCheckDist(tmp).stderr;
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+
+test('MCP App page: a clean host.js, page and frame raise no mcp-app problem', async () => {
+  const stderr = await appProblems({ hostJs: HOST_JS });
+  assert.doesNotMatch(
+    stderr,
+    /byte cap|import statement|<iframe>|plain \/work\/|does not list tool|differs from the resources|\.js file|endpoint URL|mcp-app\/(index|view)\.html does not exist|protocol\.mjs/,
+  );
+});
+
+test('MCP App page: any other .js file under dist/ still fails', async () => {
+  const stderr = await appProblems({ hostJs: HOST_JS, extraJs: 'x' });
+  assert.match(stderr, /found a \.js file under dist\/: dist\/other\.js/);
+});
+
+test('MCP App page: a host.js over 8192 bytes, or with a static import or import(), fails', async () => {
+  assert.match(await appProblems({ hostJs: `// ${'x'.repeat(8200)}\n` }), /over the 8192-byte cap/);
+  assert.match(await appProblems({ hostJs: "import x from './x.js';\n" }), /contains an import/);
+  assert.match(await appProblems({ hostJs: 'const m = await import("./x.js");\n' }), /contains an import/);
+});
+
+test('MCP App page: an <iframe> in the static HTML, a missing /work/ link or a missing tool name fails', async () => {
+  const page = (inner: string) => `<html><body>${inner}</body></html>`;
+  const code = '<p><code>https://dmitriimashkov.com/mcp</code></p>';
+  const list = TOOLS.map((t) => `<code>${t}</code>`).join('');
+  assert.match(await appProblems({ hostJs: HOST_JS, page: page(`<iframe></iframe><a href="/work/">w</a>${code}${list}`) }), /contains an <iframe>/);
+  assert.match(await appProblems({ hostJs: HOST_JS, page: page(`${code}${list}`) }), /no plain \/work\/ link/);
+  assert.match(await appProblems({ hostJs: HOST_JS, page: page(`<a href="/work/">w</a>${code}<code>${TOOLS[0]}</code>`) }), /does not list tool portfolio_list_projects/);
+  assert.match(await appProblems({ hostJs: HOST_JS, page: page(`<a href="/work/">w</a>${code}<code>${TOOLS[1]}</code><code>${TOOLS[0]}</code>`) }), /does not list tool/);
+});
+
+test('MCP App page: a frame document that differs from the recorded resource text fails', async () => {
+  assert.match(await appProblems({ hostJs: HOST_JS, frame: '<!doctype html><title>other</title>' }), /differs from the resources\/read text/);
+});

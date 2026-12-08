@@ -94,7 +94,7 @@ export function renderCard(data, L) {
   const links = (data.links ?? []).map((l) => `<li>${link(l.url, l.label)}</li>`).join('');
   const repo = data.repo_url ? `<li>${link(data.repo_url)}</li>` : '';
   return (
-    `<nav class="row" aria-label="${esc(L.breadcrumbLabel)}"><button type="button" data-act="list">${esc(L.navWork)}</button></nav>` +
+    `<nav class="row" aria-label="${esc(L.breadcrumbLabel)}"><button type="button" data-act="list">${esc(L.mcpAppBack)}</button></nav>` +
     `<h1 tabindex="-1" data-focus>${head}</h1>` +
     `<p>${esc(data.summary)}</p>${stackList(data.stack)}` +
     (data.private ? `<p class="muted">${esc(L.workPrivateRepo)}</p>` : '') +
@@ -162,7 +162,7 @@ export function createApp({ root, post, labels, env = {} }) {
     env.setDocLang?.(lang);
   }
 
-  function paint(screen, data) {
+  function paint(screen, data, focus) {
     const l = L();
     const body =
       screen === 'overview'
@@ -173,7 +173,7 @@ export function createApp({ root, post, labels, env = {} }) {
             ? renderCard(data, l)
             : renderNumbers(data, l, labels);
     root.innerHTML = renderChrome(state, l) + body;
-    root.querySelector?.('[data-focus]')?.focus?.();
+    if (focus) root.querySelector?.('[data-focus]')?.focus?.();
     if (!resizeSent) {
       resizeSent = true;
       env.observeSize?.((size) => notify('ui/notifications/size-changed', size));
@@ -191,16 +191,16 @@ export function createApp({ root, post, labels, env = {} }) {
   }
 
   /** Shows a screen, calling the tool through the host unless it is cached. */
-  async function show(screen, ctx = {}) {
+  async function show(screen, ctx = {}, { focus = false } = {}) {
     const args = argsFor(screen, state.lang, ctx);
     const data = await callTool(TOOL_OF[screen], args);
     if (!data) {
       if (screen === 'list') return;
-      return show('list', {});
+      return show('list', {}, { focus });
     }
     state.screen = screen;
     state.ctx = ctx;
-    paint(screen, data);
+    paint(screen, data, focus);
   }
 
   function screenOfResult(result, toolName) {
@@ -282,13 +282,13 @@ export function createApp({ root, post, labels, env = {} }) {
 
   /** A click on a control or link; `data` is the element's data-* map. */
   async function act(name, data = {}) {
-    if (name === 'list') return show('list', { group: state.ctx.group });
-    if (name === 'numbers') return show('numbers', {});
-    if (name === 'card') return show('card', { slug: data.slug });
+    if (name === 'list') return show('list', { group: state.ctx.group }, { focus: true });
+    if (name === 'numbers') return show('numbers', {}, { focus: true });
+    if (name === 'card') return show('card', { slug: data.slug }, { focus: true });
     if (name === 'lang') {
       if (data.lang !== 'en' && data.lang !== 'ru') return;
       setLang(data.lang);
-      return show(state.screen ?? 'list', state.ctx);
+      return show(state.screen ?? 'list', state.ctx, { focus: true });
     }
     if (name === 'open') {
       const res = await request('ui/open-link', { url: data.url });

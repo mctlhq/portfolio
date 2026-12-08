@@ -24,6 +24,8 @@ export default defineConfig({
       filter: (page) => {
         const pathname = new URL(page).pathname;
         if (pathname.startsWith('/404') || pathname.startsWith('/dev/')) return false;
+        // The MCP App frame document and its host script are endpoints, not pages.
+        if (pathname === '/mcp-app/view.html' || pathname === '/mcp-app/host.js') return false;
         return !NOINDEX_JOURNAL_PATHS.has(pathname);
       },
     }),

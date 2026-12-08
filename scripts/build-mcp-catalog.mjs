@@ -49,7 +49,7 @@ const APP_LABEL_KEYS = [
   'navWork', 'navLabel', 'breadcrumbLabel', 'workGroupPlatform', 'workGroupProducts', 'workPrivateRepo',
   'detailsNumbersSummary', 'statRepositories', 'statCommits', 'statReleases', 'statServices',
   'statDevloopProposals', 'statCaptionPrefix', 'statAttribution', 'langEn', 'langRu', 'langSwitchToEn',
-  'langSwitchToRu',
+  'langSwitchToRu', 'mcpAppBack',
 ];
 const APP_METRIC_LABELS = {
   repos: 'statRepositories',
@@ -322,19 +322,26 @@ export async function buildApp({ root, catalog }) {
   labels.release = catalog.release;
   const colours = await appColours();
   const paint = css.replace(/\{\{([a-z-]+)\}\}/g, (_, name) => colours[name] ?? fail('view.css', `unknown placeholder ${name}`));
-  // Collapse indentation and comment-only lines; no minifier dependency.
-  const slim = (text) =>
+  // Collapse indentation and comment-only lines; no minifier dependency. CSS
+  // keeps the block-comment regex (it holds no strings with a comment opener).
+  // JS is never stripped by a whole-text regex, which would also cut a string
+  // or a regular expression that contains a comment opener: only whole lines
+  // that start with a comment marker are dropped.
+  const trimLines = (text) =>
     text
-      .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
       .map((l) => l.replace(/^\s+/, '').replace(/\s+$/, ''))
-      .filter((l) => l && !l.startsWith('//'))
+      .filter(Boolean);
+  const slimCss = (text) => trimLines(text.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  const slimJs = (text) =>
+    trimLines(text)
+      .filter((l) => !/^(\/\/|\/\*\*|\*\/|\*(\s|$))/.test(l))
       .join('\n');
   const labelJson = JSON.stringify(labels).replace(/</g, '\\u003c');
   const out = html
-    .replace('/*CSS*/', () => slim(paint))
+    .replace('/*CSS*/', () => slimCss(paint))
     .replace('/*LABELS*/', () => labelJson)
-    .replace('/*JS*/', () => slim(js));
+    .replace('/*JS*/', () => slimJs(js));
   const bytes = Buffer.byteLength(out, 'utf8');
   if (bytes > APP_MAX_BYTES) fail('mcp-app', `view is ${bytes} bytes, over ${APP_MAX_BYTES}`);
   return { html: out };

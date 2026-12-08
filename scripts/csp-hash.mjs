@@ -18,7 +18,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractInlineScripts, hashToken, sha256Base64 } from '../src/lib/csp.ts';
+import {
+  extractInlineScripts,
+  extractInlineStyles,
+  hashToken,
+  MCP_FRAME_PATH,
+  sha256Base64,
+} from '../src/lib/csp.ts';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST_DIR = path.join(ROOT, 'dist');
@@ -38,8 +44,27 @@ async function findHtmlFiles(dir) {
   return files;
 }
 
+// `--frame` prints the hash tokens of the MCP App frame document
+// (dist/mcp-app/view.html): the script hashes on the first line, the style
+// hashes on the second. Without it that document is left out of the site's
+// one-inline-script rule (ADR-0009).
+async function frameMain() {
+  const html = await readFile(path.join(DIST_DIR, MCP_FRAME_PATH), 'utf8');
+  const tokens = (bodies) => [...new Set(bodies)].map((b) => hashToken(sha256Base64(b)));
+  const scripts = tokens(extractInlineScripts(html));
+  const styles = tokens(extractInlineStyles(html));
+  if (scripts.length === 0 || styles.length === 0) {
+    console.error('csp-hash: the frame document has no inline script or no inline style');
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(`${scripts.join(' ')}\n${styles.join(' ')}\n`);
+}
+
 async function main() {
-  const htmlFiles = await findHtmlFiles(DIST_DIR);
+  if (process.argv.includes('--frame')) return frameMain();
+  const frameFile = path.join(DIST_DIR, ...MCP_FRAME_PATH.split('/'));
+  const htmlFiles = (await findHtmlFiles(DIST_DIR)).filter((f) => f !== frameFile);
   if (htmlFiles.length === 0) {
     console.error(`csp-hash: no .html files found under ${DIST_DIR}; run npm run build first`);
     process.exitCode = 1;

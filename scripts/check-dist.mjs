@@ -3,7 +3,10 @@
 // page), modelled on scripts/csp-hash.mjs. Walks dist/ (produced by
 // `npm run build`) and exits non-zero, naming the reason, if:
 //
-//   (a) any file under dist/ ends in .js -- ADR-0002, no client bundles;
+//   (a) any file under dist/ ends in .js -- ADR-0002, no client bundles --
+//       except dist/mcp-app/host.js, the one hand-written host script of the
+//       MCP App page (ADR-0009), which must stay under 8192 bytes and load
+//       nothing (no static import, no dynamic import());
 //   (b) any dist/**/*.html has an unequal count of class="l en" and
 //       class="l ru" -- bilingual parity;
 //   (c) dist/index.html is 40960 bytes (40 KB) or larger -- page weight.
@@ -40,10 +43,13 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hashMismatch } from '../src/lib/content-hash.ts';
 import { indexingFromFrontmatter, noindexJournalIds } from '../src/lib/indexing.ts';
+import { MCP_FRAME_PATH } from '../src/lib/csp.ts';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST_DIR = path.join(ROOT, 'dist');
 const MAX_INDEX_BYTES = 40 * 1024;
+const MCP_HOST_JS = path.join('mcp-app', 'host.js');
+const MAX_MCP_HOST_BYTES = 8192;
 
 async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -968,7 +974,8 @@ async function checkColophonPages(allFiles) {
   }
 
   const privateIds = [...journal.privateIds, ...adr.privateIds];
-  const htmlFiles = allFiles.filter((file) => file.endsWith('.html'));
+  const frameDoc = path.join(DIST_DIR, ...MCP_FRAME_PATH.split('/'));
+  const htmlFiles = allFiles.filter((file) => file.endsWith('.html') && file !== frameDoc);
   const cssFiles = allFiles.filter((file) => file.endsWith('.css'));
 
   let pkgVersion = null;
@@ -1129,6 +1136,7 @@ async function checkSitemap() {
     '/work/',
     '/approach/',
     '/colophon/',
+    '/mcp-app/',
     ...indexedJournalIds.map((id) => `/colophon/journal/${id}/`),
     ...adr.publicIds.map((id) => `/colophon/adr/${id}/`),
   ];
@@ -1199,6 +1207,80 @@ async function checkMcpCatalog() {
   return problems;
 }
 
+/**
+ * ADR-0009 exception to ADR-0002: exactly one .js file is allowed under
+ * dist/, dist/mcp-app/host.js, at most MAX_MCP_HOST_BYTES bytes, loading
+ * nothing. Returns the problems for one .js file found under dist/.
+ */
+async function checkJsFile(file) {
+  const rel = path.relative(DIST_DIR, file);
+  if (rel !== MCP_HOST_JS) {
+    return [`check-dist: found a .js file under dist/: ${path.relative(ROOT, file)}`];
+  }
+  const problems = [];
+  const text = await readFile(file, 'utf8');
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > MAX_MCP_HOST_BYTES) {
+    problems.push(`check-dist: dist/${rel} is ${bytes} bytes, over the ${MAX_MCP_HOST_BYTES}-byte cap`);
+  }
+  if (/^\s*import\b/m.test(text) || /\bimport\s*\(/.test(text)) {
+    problems.push(`check-dist: dist/${rel} contains an import statement or import() call`);
+  }
+  return problems;
+}
+
+/**
+ * The MCP App page (issue #254, ADR-0009): the static HTML has no iframe and
+ * carries the plain /work/ link, the endpoint in <code> and every tool name
+ * of the recorded tools/list in order; the frame document equals the
+ * recorded resources/read text byte for byte.
+ */
+async function checkMcpAppPage() {
+  const problems = [];
+  let page = null;
+  let frame = null;
+  try {
+    page = await readFile(path.join(DIST_DIR, 'mcp-app', 'index.html'), 'utf8');
+  } catch {
+    problems.push('check-dist: dist/mcp-app/index.html does not exist');
+  }
+  try {
+    frame = await readFile(path.join(DIST_DIR, ...MCP_FRAME_PATH.split('/')), 'utf8');
+  } catch {
+    problems.push(`check-dist: dist/${MCP_FRAME_PATH} does not exist`);
+  }
+  let protocol = null;
+  try {
+    protocol = await import(pathToFileURL(path.join(ROOT, 'worker', 'generated', 'protocol.mjs')).href);
+  } catch (err) {
+    problems.push(`check-dist: could not load worker/generated/protocol.mjs: ${err.message}`);
+  }
+  if (page !== null) {
+    if (/<iframe\b/i.test(page)) problems.push('check-dist: dist/mcp-app/index.html contains an <iframe> in its static HTML');
+    if (!page.includes('href="/work/"')) problems.push('check-dist: dist/mcp-app/index.html has no plain /work/ link');
+    if (!page.includes('<code>https://dmitriimashkov.com/mcp</code>')) {
+      problems.push('check-dist: dist/mcp-app/index.html does not show the endpoint URL in <code>');
+    }
+    if (protocol !== null) {
+      let from = 0;
+      for (const name of protocol.TOOL_NAMES) {
+        const at = page.indexOf(`<code>${name}</code>`, from);
+        if (at < 0) {
+          problems.push(`check-dist: dist/mcp-app/index.html does not list tool ${name} in the recorded order`);
+        } else {
+          from = at;
+        }
+      }
+    }
+  }
+  if (frame !== null && protocol !== null) {
+    if (frame !== JSON.parse(protocol.RESOURCE_READ_RESULT).contents[0].text) {
+      problems.push(`check-dist: dist/${MCP_FRAME_PATH} differs from the resources/read text recorded for ${protocol.APP_URI}`);
+    }
+  }
+  return problems;
+}
+
 async function run() {
   let stats;
   try {
@@ -1216,13 +1298,14 @@ async function run() {
   const problems = [];
 
   const jsFiles = allFiles.filter((file) => file.endsWith('.js'));
-  if (jsFiles.length > 0) {
-    for (const file of jsFiles) {
-      problems.push(`check-dist: found a .js file under dist/: ${path.relative(ROOT, file)}`);
-    }
+  for (const file of jsFiles) {
+    problems.push(...(await checkJsFile(file)));
   }
 
-  const htmlFiles = allFiles.filter((file) => file.endsWith('.html'));
+  // The MCP App frame document is a separate document with its own header
+  // file (ADR-0009), not a page of the site: checkMcpAppPage() covers it.
+  const frameFile = path.join(DIST_DIR, ...MCP_FRAME_PATH.split('/'));
+  const htmlFiles = allFiles.filter((file) => file.endsWith('.html') && file !== frameFile);
   if (htmlFiles.length === 0) {
     problems.push(`check-dist: no .html files found under ${DIST_DIR}`);
   }
@@ -1285,6 +1368,7 @@ async function run() {
   problems.push(...ogPngProblems);
 
   problems.push(...(await checkMcpCatalog()));
+  problems.push(...(await checkMcpAppPage()));
 
   if (problems.length > 0) {
     for (const problem of problems) {
@@ -1298,7 +1382,7 @@ async function run() {
   const ruTotal = countOccurrences(await readFile(indexPath, 'utf8'), 'class="l ru"');
   const svgBytesMsg = approachResult.svgBytes !== null ? `, approach.astro <svg> total ${approachResult.svgBytes} bytes (cap ${MAX_SVG_BYTES})` : '';
   const colophonMsg = `, colophon: ${colophonResult.cycleCount} cycles, ${colophonResult.interventionTotal} interventions`;
-  console.log(`check-dist: OK -- dist/index.html is ${indexBytes} bytes (cap ${MAX_INDEX_BYTES}), class="l en" x${enTotal}, class="l ru" x${ruTotal}, no .js under dist/${svgBytesMsg}${colophonMsg}`);
+  console.log(`check-dist: OK -- dist/index.html is ${indexBytes} bytes (cap ${MAX_INDEX_BYTES}), class="l en" x${enTotal}, class="l ru" x${ruTotal}, no .js under dist/ besides mcp-app/host.js${svgBytesMsg}${colophonMsg}`);
 }
 
 /**

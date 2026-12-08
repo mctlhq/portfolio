@@ -9,18 +9,21 @@ import { test } from 'node:test';
 import { buildApp } from '../scripts/build-mcp-catalog.mjs';
 // @ts-ignore plain .mjs
 import { createHandler } from '../worker/index.mjs';
-// @ts-ignore plain .mjs
-import { createApp, fromParent } from '../src/mcp-app/view.mjs';
+import { importBuiltView, labelsOfHtml } from './support/built-view.ts';
 import { env, post, ROOT } from './support/mcp.ts';
 
 const fixture = JSON.parse(readFileSync(`${ROOT}test/fixtures/mcp-0.1.68/catalog.json`, 'utf8'));
 const catalog = JSON.parse(fixture.text);
 
-async function labelsOf() {
-  const { html } = await buildApp({ root: ROOT, catalog });
-  const m = /<script type="application\/json" id="labels">([\s\S]*?)<\/script>/.exec(html);
-  assert.ok(m);
-  return JSON.parse(m[1]);
+// The tests drive the module script taken out of the built HTML (R30), not
+// src/mcp-app/view.mjs.
+let builtPromise: Promise<{ labels: any; mod: any }> | null = null;
+function built() {
+  builtPromise ??= (async () => {
+    const { html } = await buildApp({ root: ROOT, catalog });
+    return { labels: labelsOfHtml(html), mod: await importBuiltView(html) };
+  })();
+  return builtPromise;
 }
 
 async function callReal(handler: any, name: string, args: unknown) {
@@ -34,7 +37,7 @@ async function callReal(handler: any, name: string, args: unknown) {
 type Options = { theme?: string; locale?: string; openLinkError?: boolean; catalogJson?: string };
 
 async function setup(options: Options = {}) {
-  const labels = await labelsOf();
+  const { labels, mod } = await built();
   const handler = createHandler({ catalogJson: options.catalogJson ?? fixture.text, contentDigest: fixture.digest });
   const sent: any[] = [];
   const toolCalls: any[] = [];
@@ -79,7 +82,7 @@ async function setup(options: Options = {}) {
       await app.onMessage({ jsonrpc: '2.0', id: msg.id, ...reply });
     })();
   };
-  app = createApp({ root, post, labels, env: envOps });
+  app = mod.createApp({ root, post, labels, env: envOps });
   return { app, root, sent, toolCalls, labels, envOps, handler };
 }
 
@@ -118,7 +121,7 @@ test('a list result renders every project and both group labels', async () => {
     assert.ok(s.root.innerHTML.includes(`data-slug="${p.slug}"`), p.slug);
   }
   assert.equal(s.toolCalls.length, 0, 'the delivered result needs no further call');
-  assert.equal(s.root.focused, 'h1');
+  assert.equal(s.root.focused, null, 'the first render does not move focus');
 });
 
 test('opening a project calls portfolio_get_project and renders the card', async () => {
@@ -134,6 +137,10 @@ test('opening a project calls portfolio_get_project and renders the card', async
   assert.ok(html.includes(p.page_url));
   assert.ok(html.includes(s.labels.en.breadcrumbLabel));
   assert.equal(s.root.focused, 'h1');
+  const back = new RegExp(`<nav class="row" aria-label="${s.labels.en.breadcrumbLabel}"><button type="button" data-act="list">([^<]*)</button>`).exec(html);
+  assert.equal(back?.[1], s.labels.en.mcpAppBack);
+  assert.equal(s.labels.en.mcpAppBack, 'Back');
+  assert.equal(s.labels.ru.mcpAppBack, 'Назад');
 });
 
 test('back renders the list again without a new tool call', async () => {
@@ -142,9 +149,11 @@ test('back renders the list again without a new tool call', async () => {
   await deliver(s, 'portfolio_list_projects', {});
   await s.app.act('card', { slug: catalog.projects[0].slug });
   const before = s.toolCalls.length;
+  s.root.focused = null;
   await s.app.act('list');
   assert.equal(s.toolCalls.length, before);
   assert.ok(s.root.innerHTML.includes(s.labels.en.workGroupPlatform));
+  assert.equal(s.root.focused, 'h1', 'a triggered render moves focus to the new heading');
 });
 
 test('switching to RU calls the tool with lang ru and renders Russian text, aria-pressed and root lang', async () => {
@@ -154,6 +163,7 @@ test('switching to RU calls the tool with lang ru and renders Russian text, aria
   await s.app.act('lang', { lang: 'ru' });
   assert.deepEqual(s.toolCalls.at(-1), { name: 'portfolio_list_projects', arguments: { lang: 'ru' } });
   const html = s.root.innerHTML;
+  assert.equal(s.root.focused, 'h1');
   assert.ok(html.includes(s.labels.ru.workGroupPlatform));
   assert.ok(html.includes(catalog.projects[0].name.ru));
   assert.ok(html.includes('data-lang="ru" aria-pressed="true"'));
@@ -174,6 +184,7 @@ test('numbers render every metric with label, value, source, method, time and th
   await deliver(s, 'portfolio_list_projects', {});
   await s.app.act('numbers');
   assert.equal(s.toolCalls.at(-1).name, 'portfolio_metrics');
+  assert.equal(s.root.focused, 'h1');
   const html = s.root.innerHTML;
   const en = s.labels.en;
   for (const key of ['statRepositories', 'statCommits', 'statReleases', 'statServices', 'statDevloopProposals']) {
@@ -234,6 +245,7 @@ test('an error result falls back to the list through a tool call, with no error 
   });
   assert.deepEqual(s.toolCalls, [{ name: 'portfolio_list_projects', arguments: { lang: 'en' } }]);
   assert.ok(!s.root.innerHTML.includes('boom'));
+  assert.equal(s.root.focused, null, 'a fallback the view chose on its own does not move focus');
 });
 
 test('the host locale and tool input choose the first language', async () => {
@@ -300,7 +312,8 @@ test('a hostile project name is escaped and a non-https link is shown as text', 
   assert.ok(!s.root.innerHTML.includes('href="javascript:'));
 });
 
-test('messages from a source other than the parent window are ignored', () => {
+test('messages from a source other than the parent window are ignored', async () => {
+  const { fromParent } = (await built()).mod;
   const parent = {};
   const win = { parent };
   assert.equal(fromParent(win, { source: parent }), true);
@@ -309,7 +322,7 @@ test('messages from a source other than the parent window are ignored', () => {
 });
 
 test('rendered text is only label text, tool-result text, digits and the dash', async () => {
-  const labels = await labelsOf();
+  const { labels, mod } = await built();
   const sentinelLabels = {
     ...labels,
     en: Object.fromEntries(Object.keys(labels.en).map((k) => [k, `[${k}]`])),
@@ -317,7 +330,7 @@ test('rendered text is only label text, tool-result text, digits and the dash', 
   const handler = createHandler({ catalogJson: fixture.text, contentDigest: fixture.digest });
   const root: any = { innerHTML: '' };
   const sent: any[] = [];
-  const app: any = createApp({
+  const app: any = mod.createApp({
     root, labels: sentinelLabels,
     post: (m: any) => {
       sent.push(m);
