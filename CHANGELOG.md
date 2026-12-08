@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.70](https://github.com/mctlhq/portfolio/compare/0.1.69...0.1.70) (2026-12-08)
+
+
+### Features
+
+* **agents:** issue-254-q33-the-site-shows-its-own-mcp-app-and-h ([64799e9](https://github.com/mctlhq/portfolio/commit/64799e9e68f619fa8fe60fd65fe2389bec757832))
+* **agents:** issue-254-q33-the-site-shows-its-own-mcp-app-and-h ([690fc45](https://github.com/mctlhq/portfolio/commit/690fc458a30b63e79b1853f4b7de38d3967220fd))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 253 ([3c04716](https://github.com/mctlhq/portfolio/commit/3c04716706b8cfcbb0dcbd3654c975d9ce91c9d1))
+* **journal:** close cycle 253 ([fcb957f](https://github.com/mctlhq/portfolio/commit/fcb957fcff78efe141da0349d7656df421934384))
+
 ## [0.1.69](https://github.com/mctlhq/portfolio/compare/0.1.68...0.1.69) (2026-12-08)
 
 
