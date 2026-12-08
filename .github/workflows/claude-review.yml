@@ -26,7 +26,7 @@ jobs:
       # requires an approving review, those PRs then sit unmergeable until a
       # maintainer triggers a review by hand. mctl-agents is the App that
       # runs release-please here, so every release PR needs it.
-      allowed-bots: "mctl-claude-remote,github-actions,dependabot,mctl-agents"
+      allowed-bots: "mctl-claude-remote,github-actions,dependabot,mctl-agents,mctl-lab-bot"
       conventions: |
         This site is a DevLoop artifact: flag any number typed into templates or content instead of read from src/data/metrics.json, any third-party URL that would be requested by the browser at runtime, any user-facing string present in only one of EN/RU, and any client-side script other than the single inline preference script.
     secrets:
