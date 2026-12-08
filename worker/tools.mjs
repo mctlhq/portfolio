@@ -1,4 +1,4 @@
-// The seven read-only tools. Every payload is built from the generated catalog
+// The eight read-only tools. Every payload is built from the generated catalog
 // (scripts/build-mcp-catalog.mjs), so the Worker adds no prose of its own.
 // No schema library on the request path (issue #237): the zod definitions
 // live in scripts/mcp-tool-schemas.mjs and run once at build time.
@@ -10,9 +10,15 @@ export const SERVER_NAME = 'dmitriimashkov-portfolio';
 export const INSTRUCTIONS = `Public, read-only catalog of Dmitrii Mashkov's portfolio at dmitriimashkov.com.
 No key and no login: connect and call. Nothing here changes anything.
 
-Start with portfolio_overview. Use portfolio_list_projects to find a project
-and portfolio_get_project with its slug for the detail. Every project carries
-page_url, the published page where a person can check what you tell them.
+Start with portfolio_overview. For who the author is, what he does, how he
+works and how to reach him, call portfolio_get_profile: it returns the home
+page's own text and contact links, each block with source_url.
+
+Use portfolio_list_projects to find a project and portfolio_get_project with
+its slug for the detail. Every project carries page_url, the published page
+where a person can check what you tell them. In portfolio_get_project,
+private: true is the card's "private repo" label: the project's source
+repository is not public.
 portfolio_metrics returns each number with its source, its method and the
 time it was measured; quote that time, not today's date.
 
@@ -25,7 +31,7 @@ Verify it at the linked repositories and pages before relying on it.`;
 
 export const DESCRIPTIONS = {
   portfolio_overview:
-    "Who Dmitrii Mashkov is and what this site contains: role, thesis, the site's pages and where to connect.",
+    "Who Dmitrii Mashkov is in one line and what this site contains: name, role, thesis, the site's pages, the addresses of this MCP server and of llms.txt, the release and the content digest. For his background, how he works and how to reach him, call portfolio_get_profile.",
   portfolio_list_projects:
     'List the projects shown on the Work page, in page order, each with its slug, summary, stack and the URL of its published card. Optionally filter by group.',
   portfolio_get_project:
@@ -38,6 +44,8 @@ export const DESCRIPTIONS = {
     'How a change travels through the DevLoop: the ten steps in order, which of them are gates, who acts at each step (human, agent or automation) and what each step leaves behind, each with the URL of the page section that states it.',
   portfolio_get_principles:
     'The rules that constrain the platform: the gate rules and the proven open-source stack shown on the Approach page, each with the URL of the page section that states it.',
+  portfolio_get_profile:
+    'Who Dmitrii Mashkov is, what he does, how he works and how to reach him: the Who I am, What I do, How I work and Get in touch sections of the home page, verbatim, each with the URL of the section that states it.',
 };
 
 const LANGS = ['en', 'ru'];
@@ -46,7 +54,7 @@ const GROUPS = ['platform', 'product'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Strict input check shared by the seven tools: arguments are an object with
+ * Strict input check shared by the tools: arguments are an object with
  * only the declared keys; `lang` and `group` are enums, `slug` a short slug.
  * Returns a message, or null when the input is valid.
  * @param {unknown} args
@@ -57,12 +65,12 @@ function check(args, allowed) {
   for (const key of Object.keys(args)) {
     if (!Object.hasOwn(allowed, key)) return `unrecognized key "${key}"`;
   }
-  if (allowed.lang && args.lang !== undefined && !LANGS.includes(args.lang)) return 'invalid lang';
-  if (allowed.group && args.group !== undefined && !GROUPS.includes(args.group)) return 'invalid group';
+  if (allowed.lang && args.lang !== undefined && !LANGS.includes(args.lang)) return `invalid lang: expected one of ${LANGS.join(', ')}`;
+  if (allowed.group && args.group !== undefined && !GROUPS.includes(args.group)) return `invalid group: expected one of ${GROUPS.join(', ')}`;
   if (allowed.slug) {
     const { slug } = args;
     if (typeof slug !== 'string') return 'slug: expected string';
-    if (slug.length > 64 || !/^[a-z0-9-]+$/.test(slug)) return 'invalid slug';
+    if (slug.length > 64 || !/^[a-z0-9-]+$/.test(slug)) return 'invalid slug: expected lowercase letters, digits and hyphens (^[a-z0-9-]+$), at most 64 characters';
   }
   return null;
 }
@@ -113,7 +121,10 @@ export const TOOLS = {
     validate: (args) => check(args, { slug: true, lang: true }),
     run: ({ slug, lang: l }, catalog) => {
       const p = catalog.projects.find((x) => x.slug === slug);
-      if (!p) return typedError('not_found');
+      if (!p) return typedError('not_found', {
+        message: 'No project has this slug. portfolio_list_projects lists every slug.',
+        slug,
+      });
       const payload = {
         ...summarise(p, l),
         highlights: p.highlights[l ?? 'en'],
@@ -174,6 +185,23 @@ export const TOOLS = {
     run: ({ lang: l } = {}, catalog) => {
       const items = (list) => list.map((x) => ({ text: pick(x.text, l), source_url: x.source_url }));
       return ok({ gates: items(catalog.approach.gates), stack: items(catalog.approach.stack) });
+    },
+  },
+
+  portfolio_get_profile: {
+    validate: (args) => check(args ?? {}, { lang: true }),
+    run: ({ lang: l } = {}, catalog) => {
+      const p = catalog.profile;
+      return ok({
+        about: { paragraphs: pick(p.about.paragraphs, l), source_url: p.about.source_url },
+        capabilities: { items: pick(p.capabilities.items, l), source_url: p.capabilities.source_url },
+        how_i_work: { items: pick(p.how_i_work.items, l), source_url: p.how_i_work.source_url },
+        contacts: {
+          items: p.contacts.items.map((c) => ({ label: pick(c.label, l), url: c.url, text: pick(c.text, l) })),
+          source_url: p.contacts.source_url,
+        },
+        contact_note: { text: pick(p.contact_note.text, l), source_url: p.contact_note.source_url },
+      });
     },
   },
 };

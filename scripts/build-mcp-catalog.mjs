@@ -31,6 +31,7 @@ import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcont
 import { parse as parseYaml } from 'yaml';
 import { INSTRUCTIONS, SERVER_NAME } from '../worker/tools.mjs';
 import { registerToolDefinitions } from './mcp-tool-schemas.mjs';
+import { HOME_IDS, homeUrl } from '../src/lib/home-ids.mjs';
 import { approachUrl, connectionId, IDS, stepId, validatePlatform } from './platform-data.mjs';
 
 const SITE = 'https://dmitriimashkov.com';
@@ -145,6 +146,30 @@ export async function buildCatalog({ root }) {
   };
 
   const pair = (key) => ({ en: ui[key].en, ru: ui[key].ru });
+  const pairList = (key) => {
+    const { en, ru } = ui[key];
+    if (en.length !== ru.length) fail('src/i18n/ui.ts', `${key}: en and ru differ in length`);
+    return { en, ru };
+  };
+  const contacts = ui.contactItems.en.map((c, i) => {
+    const r = ui.contactItems.ru[i];
+    if (!r || r.href !== c.href) fail('src/i18n/ui.ts', `contactItems: en and ru differ in href at index ${i}`);
+    return {
+      url: c.href,
+      label: { en: c.label, ru: r.label },
+      text: { en: c.text, ru: r.text },
+    };
+  });
+  if (ui.contactItems.ru.length !== ui.contactItems.en.length) {
+    fail('src/i18n/ui.ts', 'contactItems: en and ru differ in length');
+  }
+  const profile = {
+    about: { paragraphs: pairList('aboutParagraphs'), source_url: homeUrl(HOME_IDS.about) },
+    capabilities: { items: pairList('capabilityItems'), source_url: homeUrl(HOME_IDS.capabilities) },
+    how_i_work: { items: pairList('detailsWorkItems'), source_url: homeUrl(HOME_IDS.howIWork) },
+    contacts: { items: contacts, source_url: homeUrl(HOME_IDS.contact) },
+    contact_note: { text: pair('contactIntro'), source_url: homeUrl(HOME_IDS.contact) },
+  };
   const { github, mctl } = metrics.sources;
   const item = (key, source, src, extra = {}) => ({
     key,
@@ -191,6 +216,7 @@ export async function buildCatalog({ root }) {
         item('devloop_proposals', 'mctl', mctl, mctlExtra),
       ],
     },
+    profile,
     approach: {
       intro: { text: pair('approachIntro'), source_url: approachUrl(IDS.intro) },
       steps: platform.devloop.steps.map((s, i) => ({
@@ -271,7 +297,7 @@ export async function buildProtocol() {
     `export const LATEST_PROTOCOL_VERSION = ${JSON.stringify(LATEST_PROTOCOL_VERSION)};`,
     '',
   ].join('\n');
-  return { text };
+  return { text, list };
 }
 
 async function main() {

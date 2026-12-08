@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ui } from '../src/i18n/ui.ts';
+import { balanced, element, langText, strip } from './support/html.ts';
 import { callTool, makeHandler, ROOT } from './support/mcp.ts';
 
 const DIST = path.join(ROOT, 'dist');
@@ -14,37 +15,6 @@ const approachFile = path.join(DIST, 'approach/index.html');
 const workFile = path.join(DIST, 'work/index.html');
 const built = existsSync(approachFile) && existsSync(workFile);
 const skip = built ? false : 'dist/ is absent: run npm run build first';
-
-const decode = (s: string) =>
-  s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const strip = (s: string) => decode(s.replace(/<[^>]*>/g, '')).trim();
-
-/** Inner HTML of the element whose opening tag matches `openRe`, by balanced tag counting. */
-function balanced(html: string, openRe: RegExp, what: string): string {
-  const open = openRe.exec(html);
-  assert.ok(open, `no element ${what}`);
-  const tag = open[1];
-  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g');
-  re.lastIndex = open.index + open[0].length;
-  let depth = 1;
-  for (let m; (m = re.exec(html)); ) {
-    depth += m[1] ? -1 : 1;
-    if (depth === 0) return html.slice(open.index + open[0].length, m.index);
-  }
-  throw new Error(`unclosed element ${what}`);
-}
-
-const element = (html: string, id: string) =>
-  balanced(html, new RegExp(`<([a-z0-9]+)\\b[^>]*\\bid="${id}"[^>]*>`), `#${id}`);
-
-/** Text of the `.l.<lang>` child of an element's inner HTML. */
-function langText(inner: string, lang: string): string {
-  const m = new RegExp(`<(span|ul)\\b[^>]*class="l ${lang}"[^>]*>([\\s\\S]*?)</\\1>`).exec(inner);
-  assert.ok(m, `no .l.${lang} in ${inner.slice(0, 80)}`);
-  return strip(m[2]);
-}
 
 const field = (inner: string, name: string) =>
   balanced(inner, new RegExp(`<(span|code)\\b[^>]*data-field="${name}"[^>]*>`), `[data-field=${name}]`);

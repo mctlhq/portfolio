@@ -15,9 +15,12 @@ export function ok(payload) {
   };
 }
 
-/** @param {string} code */
-export function typedError(code) {
-  const payload = { error: { code } };
+/**
+ * @param {string} code
+ * @param {Record<string, unknown>} [extra] keys after `code`, in the order given
+ */
+export function typedError(code, extra = {}) {
+  const payload = { error: { code, ...extra } };
   return {
     isError: true,
     content: [{ type: 'text', text: JSON.stringify(payload) }],

@@ -9,7 +9,7 @@ test('every result is at most 65536 bytes', async () => {
   const calls: [string, any][] = [];
   for (const lang of ['en', 'ru']) {
     calls.push(['portfolio_overview', { lang }]);
-    for (const t of ['portfolio_get_architecture', 'portfolio_get_devloop', 'portfolio_get_principles']) {
+    for (const t of ['portfolio_get_architecture', 'portfolio_get_devloop', 'portfolio_get_principles', 'portfolio_get_profile']) {
       calls.push([t, { lang }]);
     }
     calls.push(['portfolio_list_projects', { lang }]);

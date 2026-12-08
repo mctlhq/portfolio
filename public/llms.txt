@@ -3,6 +3,8 @@
 > Platform engineering with AI on proven open source. This site is a portfolio
 > and a public work journal; every number on it comes from a dated snapshot.
 
+Senior platform engineer · AI-native delivery
+
 ## Pages
 
 - [Home](https://dmitriimashkov.com/)
@@ -10,10 +12,19 @@
 - [Approach](https://dmitriimashkov.com/approach/)
 - [Colophon](https://dmitriimashkov.com/colophon/): work journal and ADRs
 
+## Get in touch
+
+Email is the fastest way through.
+
+- [Email](mailto:hello@dmitriimashkov.com): hello@dmitriimashkov.com
+- [LinkedIn](https://www.linkedin.com/in/dmitriimashkov): linkedin.com/in/dmitriimashkov
+- [GitHub](https://github.com/mctlhq): github.com/mctlhq
+- [Telegram](https://t.me/MashkovD): Dmitrii Mashkov on Telegram — @MashkovD
+
 ## MCP
 
 A public, read-only MCP server is at https://dmitriimashkov.com/mcp
 (Streamable HTTP, no key, no login). Tools: portfolio_overview,
 portfolio_list_projects, portfolio_get_project, portfolio_metrics,
 portfolio_get_architecture, portfolio_get_devloop,
-portfolio_get_principles.
+portfolio_get_principles, portfolio_get_profile.
