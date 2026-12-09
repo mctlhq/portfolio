@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 // @ts-ignore plain .mjs
-import { buildApp } from '../scripts/build-mcp-catalog.mjs';
+import { buildApp, slimJs } from '../scripts/build-mcp-catalog.mjs';
 import { importBuiltView, moduleScriptOf } from './support/built-view.ts';
+import { jsTokens } from './support/js-tokens.ts';
 import { ROOT } from './support/mcp.ts';
 
 const fixture = JSON.parse(readFileSync(`${ROOT}test/fixtures/mcp-0.1.68/catalog.json`, 'utf8'));
@@ -33,4 +34,18 @@ test('only whole comment lines are removed from the script, never text inside a 
   // A line that merely contains a comment opener inside a string or a regular
   // expression stays whole: the view's own `https://` regular expression.
   assert.ok(script.includes('/^https:\\/\\/[^\\s"\'<>]+$/'));
+});
+
+// Issue #271: slimJs may drop only comments and whitespace between tokens.
+test('the slimmed view script has the same tokens as src/mcp-app/view.mjs', async () => {
+  const { html } = await buildApp({ root: ROOT, catalog });
+  const source = readFileSync(`${ROOT}src/mcp-app/view.mjs`, 'utf8');
+  assert.deepEqual(jsTokens(moduleScriptOf(html)), jsTokens(source));
+});
+
+test('the token guard catches a multi-line template literal that slimJs would change', () => {
+  const hazard = ['const t = `', '  * item', '*/ end', '// not a comment', '  indented', '`;', ''].join('\n');
+  assert.notDeepEqual(jsTokens(slimJs(hazard)), jsTokens(hazard));
+  const safe = ['// a comment', '/**', ' * doc', ' */', 'function f() {', '    return 1; // tail', '}', ''].join('\n');
+  assert.deepEqual(jsTokens(slimJs(safe)), jsTokens(safe));
 });

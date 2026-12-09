@@ -11,6 +11,7 @@ const noop = () => {};
 export function createHost({
   frame, fetchImpl, endpoint = '/mcp', allow = [], protocolVersion = '', release = '',
   context = () => ({}), onReady = noop, onRateLimited = noop, onUnavailable = noop,
+  onAnswered = noop,
   openWindow = noop, setHeight = noop,
 }) {
   let seq = 0;
@@ -59,7 +60,9 @@ export function createHost({
     } catch {
       return unavailable();
     }
-    return json && json.result ? { result: json.result } : unavailable();
+    if (!(json && json.result)) return unavailable();
+    onAnswered();
+    return { result: json.result };
   }
 
   async function onMessage(event) {
@@ -135,6 +138,7 @@ export function bootHost(win) {
     context: () => ({ theme: root.dataset.theme, lang: root.dataset.lang }),
     onReady: () => { if (fallback) fallback.hidden = true; },
     onUnavailable: () => { if (fallback) fallback.hidden = false; },
+    onAnswered: () => { if (status) status.replaceChildren(); },
     onRateLimited: () => {
       const tpl = doc.getElementById('mcp-rate-limited');
       if (status && tpl) status.replaceChildren(tpl.content.cloneNode(true));

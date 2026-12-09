@@ -300,6 +300,17 @@ export async function appColours() {
   return out;
 }
 
+const trimLines = (text) =>
+  text
+    .split('\n')
+    .map((l) => l.replace(/^\s+/, '').replace(/\s+$/, ''))
+    .filter(Boolean);
+const slimCss = (text) => trimLines(text.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+export const slimJs = (text) =>
+  trimLines(text)
+    .filter((l) => !/^(\/\/|\/\*\*|\*\/|\*(\s|$))/.test(l))
+    .join('\n');
+
 export async function buildApp({ root, catalog }) {
   const dir = path.join(root, 'src/mcp-app');
   const [html, css, js] = await Promise.all(
@@ -327,16 +338,6 @@ export async function buildApp({ root, catalog }) {
   // JS is never stripped by a whole-text regex, which would also cut a string
   // or a regular expression that contains a comment opener: only whole lines
   // that start with a comment marker are dropped.
-  const trimLines = (text) =>
-    text
-      .split('\n')
-      .map((l) => l.replace(/^\s+/, '').replace(/\s+$/, ''))
-      .filter(Boolean);
-  const slimCss = (text) => trimLines(text.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
-  const slimJs = (text) =>
-    trimLines(text)
-      .filter((l) => !/^(\/\/|\/\*\*|\*\/|\*(\s|$))/.test(l))
-      .join('\n');
   const labelJson = JSON.stringify(labels).replace(/</g, '\\u003c');
   const out = html
     .replace('/*CSS*/', () => slimCss(paint))
