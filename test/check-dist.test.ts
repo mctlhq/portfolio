@@ -543,3 +543,28 @@ test('MCP App page: an <iframe> in the static HTML, a missing /work/ link or a m
 test('MCP App page: a frame document that differs from the recorded resource text fails', async () => {
   assert.match(await appProblems({ hostJs: HOST_JS, frame: '<!doctype html><title>other</title>' }), /differs from the resources\/read text/);
 });
+
+test('resume PDF: a stray PDF and an oversized resume are both reported', async () => {
+  const tmp = await makeFixture(Buffer.from('x', 'utf8'));
+  try {
+    await writeFile(path.join(tmp, 'dist/stray.pdf'), '%PDF-1.3\n', 'utf8');
+    await writeFile(
+      path.join(tmp, 'dist/dmitrii-mashkov-resume.pdf'),
+      Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(204801 - 5)]),
+    );
+    const result = runCheckDist(tmp);
+    assert.match(result.stderr, /dist\/stray\.pdf is a PDF other than dist\/dmitrii-mashkov-resume\.pdf/);
+    assert.match(result.stderr, /dmitrii-mashkov-resume\.pdf is 204801 bytes, over 204800/);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('resume PDF: a fixture without one reports it missing', async () => {
+  const tmp = await makeFixture(Buffer.from('x', 'utf8'));
+  try {
+    assert.match(runCheckDist(tmp).stderr, /dmitrii-mashkov-resume\.pdf does not exist/);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

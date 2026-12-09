@@ -36,6 +36,11 @@
 // `astro build` (prebuild is `npm run vendor && npm test`), so they can
 // assert the template renders through <Lang> but not what the built markup
 // or <title> text actually is.
+//
+// checkResumePdf() (issue #281, Q36) covers the one PDF the build writes,
+// dist/dmitrii-mashkov-resume.pdf: it must exist, start with %PDF-, stay
+// within 204800 bytes, be the only .pdf under dist/, and appear in no
+// dist/sitemap*.xml. Its text is checked by test/resume-pdf.test.ts.
 
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -652,6 +657,43 @@ async function checkOgPngDimensions() {
   const height = buf.readUInt32BE(20);
   if (width !== 1200 || height !== 630) {
     problems.push(`check-dist: dist/og.png is ${width}x${height}, expected exactly 1200x630`);
+  }
+  return problems;
+}
+
+const RESUME_PDF = 'dmitrii-mashkov-resume.pdf';
+const MAX_RESUME_BYTES = 204800;
+
+/**
+ * Issue #281, Q36: the build writes exactly one PDF, the resume. Reports a
+ * stray .pdf, a missing, oversized or non-PDF resume, and a sitemap that
+ * names it.
+ */
+async function checkResumePdf(allFiles) {
+  const problems = [];
+  const resumePath = path.join(DIST_DIR, RESUME_PDF);
+  for (const file of allFiles) {
+    const rel = path.relative(DIST_DIR, file);
+    if (file.endsWith('.pdf') && rel !== RESUME_PDF) {
+      problems.push(`check-dist: dist/${rel} is a PDF other than dist/${RESUME_PDF}`);
+    }
+  }
+  if (!(await fileExists(resumePath))) {
+    problems.push(`check-dist: dist/${RESUME_PDF} does not exist`);
+  } else {
+    const buf = await readFile(resumePath);
+    if (buf.length > MAX_RESUME_BYTES) {
+      problems.push(`check-dist: dist/${RESUME_PDF} is ${buf.length} bytes, over ${MAX_RESUME_BYTES}`);
+    }
+    if (buf.toString('latin1', 0, 5) !== '%PDF-') {
+      problems.push(`check-dist: dist/${RESUME_PDF} does not start with %PDF-`);
+    }
+  }
+  for (const file of allFiles) {
+    const rel = path.relative(DIST_DIR, file);
+    if (/^sitemap.*\.xml$/.test(rel) && (await readFile(file, 'utf8')).includes(RESUME_PDF)) {
+      problems.push(`check-dist: dist/${rel} lists dist/${RESUME_PDF}`);
+    }
   }
   return problems;
 }
@@ -1366,6 +1408,8 @@ async function run() {
 
   const ogPngProblems = await checkOgPngDimensions();
   problems.push(...ogPngProblems);
+
+  problems.push(...(await checkResumePdf(allFiles)));
 
   problems.push(...(await checkMcpCatalog()));
   problems.push(...(await checkMcpAppPage()));
