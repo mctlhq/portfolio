@@ -28,7 +28,7 @@ function harness(options: { fetchImpl?: Fetch; theme?: string; lang?: string } =
   const contentWindow = { postMessage: (msg: any, target: string) => posted.push({ msg, target }) };
   const frame = { contentWindow };
   const calls: any[] = [];
-  const events = { ready: 0, limited: 0, unavailable: 0, windows: [] as any[], heights: [] as number[] };
+  const events = { ready: 0, answered: 0, limited: 0, unavailable: 0, windows: [] as any[], heights: [] as number[] };
   const fetchImpl: Fetch = async (url, init) => {
     calls.push({ url, init });
     return options.fetchImpl ? options.fetchImpl(url, init) : { status: 200, json: async () => ({ result: { ok: true } }) };
@@ -38,6 +38,7 @@ function harness(options: { fetchImpl?: Fetch; theme?: string; lang?: string } =
     context: () => ({ theme: options.theme ?? 'dark', lang: options.lang ?? 'en' }),
     onReady: () => { events.ready += 1; },
     onRateLimited: () => { events.limited += 1; },
+    onAnswered: () => { events.answered += 1; },
     onUnavailable: () => { events.unavailable += 1; },
     openWindow: (...args: any[]) => events.windows.push(args),
     setHeight: (h: number) => events.heights.push(h),
@@ -162,8 +163,70 @@ test('R21: a 404, another non-200 status, a network error and a non-JSON body ca
     await h.fromFrame(rpc('tools/call', { name: 'portfolio_metrics', arguments: {} }));
     assert.equal(h.events.unavailable, 1);
     assert.equal(h.events.limited, 0);
+    assert.equal(h.events.answered, 0);
     assert.equal(h.posted.at(-1).msg.error.message, 'unavailable');
   }
+});
+
+test('R20: onAnswered fires on a 200 result, between two 429 answers', async () => {
+  const statuses = [429, 200, 429];
+  const order: string[] = [];
+  const h = harness({
+    fetchImpl: async () => {
+      const status = statuses.shift()!;
+      return { status, json: async () => (status === 200 ? { result: { ok: true } } : { error: 'rate_limited' }) };
+    },
+  });
+  const orig = h.events;
+  for (let i = 0; i < 3; i += 1) {
+    const before = [orig.limited, orig.answered];
+    await h.fromFrame(rpc('tools/call', { name: 'portfolio_metrics', arguments: {} }, i + 1));
+    order.push(orig.limited > before[0] ? 'limited' : orig.answered > before[1] ? 'answered' : 'none');
+  }
+  assert.deepEqual(order, ['limited', 'answered', 'limited']);
+});
+
+test('R20: bootHost clears the status element on a successful answer and fills it on a later 429', async () => {
+  const attrs = (init: Record<string, string> = {}) => {
+    const map = new Map(Object.entries(init));
+    return { map, getAttribute: (n: string) => map.get(n) ?? null, setAttribute: (n: string, v: string) => map.set(n, v) };
+  };
+  const marker = { marker: true };
+  const status: any = { children: [] as any[], replaceChildren(...c: any[]) { this.children = c; } };
+  const frame: any = { ...attrs(), style: {}, contentWindow: { postMessage() {} } };
+  const box: any = {
+    ...attrs({ 'data-tools': JSON.stringify(allow), 'data-protocol': LATEST_PROTOCOL_VERSION }),
+    appendChild() {},
+    querySelector: (sel: string) => (sel === '.mcp-app-status' ? status : { hidden: false }),
+  };
+  const listeners = new Map<string, (e: any) => void>();
+  const tpl = { content: { cloneNode: () => marker } };
+  const statuses = [429, 200, 429];
+  const win: any = {
+    document: {
+      getElementById: (id: string) => (id === 'mcp-app' ? box : id === 'mcp-rate-limited' ? tpl : null),
+      createElement: () => frame,
+      documentElement: { dataset: { lang: 'en', theme: 'dark' } },
+    },
+    addEventListener: (type: string, fn: (e: any) => void) => listeners.set(type, fn),
+    fetch: async () => {
+      const s = statuses.shift()!;
+      return { status: s, json: async () => (s === 200 ? { result: { ok: true } } : {}) };
+    },
+    open() {},
+  };
+  assert.ok(bootHost(win));
+  const send = (id: number) =>
+    listeners.get('message')!({
+      source: frame.contentWindow, origin: 'null',
+      data: rpc('tools/call', { name: 'portfolio_metrics', arguments: {} }, id),
+    });
+  await send(1);
+  assert.deepEqual(status.children, [marker]);
+  await send(2);
+  assert.deepEqual(status.children, []);
+  await send(3);
+  assert.deepEqual(status.children, [marker]);
 });
 
 test('R20: the page carries the rate-limit text as an EN/RU pair in a template and a role=status element', () => {
