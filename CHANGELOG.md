@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.73](https://github.com/mctlhq/portfolio/compare/0.1.72...0.1.73) (2026-12-09)
+
+
+### Features
+
+* **agents:** issue-281-q36-a-one-page-pdf-r-sum-generated-by-th ([3d7902b](https://github.com/mctlhq/portfolio/commit/3d7902bde60e1237b5ed155af2fb02bcc34c848d))
+* **agents:** issue-281-q36-a-one-page-pdf-r-sum-generated-by-th ([0583953](https://github.com/mctlhq/portfolio/commit/0583953616c0e86058ffd28570fa0eb5c6e7b27e))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 271 ([190c696](https://github.com/mctlhq/portfolio/commit/190c696be9e50a83a1ee09cbeb6c38349bb302a1))
+* **journal:** close cycle 271 ([b87e3b1](https://github.com/mctlhq/portfolio/commit/b87e3b132078522ca6b82bdb250e615f42f7ffe4))
+
+
+### Documentation
+
+* **agents:** the /mcp-app/ script exception and the order of cycles ([08a61af](https://github.com/mctlhq/portfolio/commit/08a61aff8fc216a991a20a707dbf78cd7986cee6))
+
 ## [0.1.72](https://github.com/mctlhq/portfolio/compare/0.1.71...0.1.72) (2026-12-09)
 
 
