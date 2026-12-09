@@ -1,0 +1,34 @@
+{
+  "name": "Dmitrii Mashkov",
+  "role": "Senior Platform Engineer",
+  "location": "Podgorica, Montenegro",
+  "headings": {
+    "summary": "Summary",
+    "experience": "Experience",
+    "capabilities": "What I do",
+    "education": "Education",
+    "certifications": "Certifications",
+    "languages": "Languages"
+  },
+  "experience": [
+    { "years": "2026 – present", "employer": "mctl.ai", "title": "Creator and sole engineer" },
+    { "years": "2021 – present", "employer": "Libertex Group", "title": "Software Engineer" },
+    { "years": "2020 – 2021", "employer": "ITM — the IT company of the Magnit retail chain", "title": "Development Team Lead" },
+    { "years": "2017 – 2020", "employer": "ITM", "title": "Software Engineer" }
+  ],
+  "education": ["Kuban State University — Applied Mathematics, 2005–2010"],
+  "certifications": [
+    "Nebius AI Leader — 2026",
+    "Nebius Agentic AI Builder — 2026",
+    "Nebius AI CloudOps Engineer — 2026",
+    "Agentic Web Search (Nebius Academy, with Tavily) — 2026",
+    "Google Associate Cloud Engineer — 2025",
+    "PCAP, Certified Associate in Python Programming — 2022",
+    "PCEP, Certified Entry-Level Python Programmer — 2022"
+  ],
+  "languages": [
+    "English — working language: daily written and spoken use in an international team",
+    "Russian — native"
+  ],
+  "metadata": { "title": "Dmitrii Mashkov — Résumé", "author": "Dmitrii Mashkov" }
+}
