@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.72](https://github.com/mctlhq/portfolio/compare/0.1.71...0.1.72) (2026-12-09)
+
+
+### Features
+
+* **agents:** issue-271-q35-the-mcp-app-rate-limit-message-never ([05da223](https://github.com/mctlhq/portfolio/commit/05da2233facb58965dec984352c0484225e5f4cf))
+
+
+### Bug Fixes
+
+* **agents:** address P1/P2 codex findings on issue-271-q35-the-mcp-app-rate-limit-message-never ([e65ac69](https://github.com/mctlhq/portfolio/commit/e65ac69eed5a242880b6849ec949a7c2341bd7b0))
+* **agents:** issue-271-q35-the-mcp-app-rate-limit-message-never ([c9f96ec](https://github.com/mctlhq/portfolio/commit/c9f96ec81da090d75805a6684a04742c52826bdd))
+* **ci:** fix failing required checks on issue-271-q35-the-mcp-app-rate-limit-message-never ([396ec94](https://github.com/mctlhq/portfolio/commit/396ec946d90702f42d74c6481af197e3ca9564de))
+* **journal:** close cycle 272 ([29cdf96](https://github.com/mctlhq/portfolio/commit/29cdf965111070aacbe6c9311ae7f6c0da1a1e65))
+* **journal:** close cycle 272 ([98cf7bc](https://github.com/mctlhq/portfolio/commit/98cf7bcb9e6e8b05aa356e14956566faebd4b54f))
+
 ## [0.1.71](https://github.com/mctlhq/portfolio/compare/0.1.70...0.1.71) (2026-12-09)
 
 
