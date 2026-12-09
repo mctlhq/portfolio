@@ -57,7 +57,20 @@ jobs:
         run: |
           set -euo pipefail
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/wrangler-output.ndjson"
-          npx wrangler versions upload --config worker/wrangler.json --tag "$TAG" --message "release $TAG"
+          uploaded=""
+          for attempt in $(seq 1 3); do
+            rm -f "$WRANGLER_OUTPUT_FILE_PATH"
+            if npx wrangler versions upload --config worker/wrangler.json --tag "$TAG" --message "release $TAG"; then
+              uploaded=yes
+              break
+            fi
+            echo "::warning::wrangler versions upload failed on attempt $attempt of 3"
+            [ "$attempt" -lt 3 ] && sleep 20
+          done
+          if [ -z "$uploaded" ]; then
+            echo "::error::wrangler versions upload failed 3 times for $TAG"
+            exit 1
+          fi
           version_id="$(jq -r 'select(.type == "version-upload") | .version_id' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)"
           if [ -z "$version_id" ] || [ "$version_id" = "null" ]; then
             echo "::error::wrangler did not report a version id"
@@ -82,32 +95,30 @@ jobs:
           mcp=https://dmitriimashkov.com/mcp
           hdr=(-H 'content-type: application/json' -H 'accept: application/json, text/event-stream')
 
-          worker_digest=""
-          for attempt in $(seq 1 10); do
-            curl -fsS "${hdr[@]}" -X POST "$mcp" \
-              -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-worker-verify","version":"0"}}}' >/dev/null || true
-            worker_digest="$(curl -fsS "${hdr[@]}" -H 'MCP-Protocol-Version: 2025-11-25' -X POST "$mcp" \
-              -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"portfolio_overview","arguments":{}}}' \
-              | jq -r '.result.structuredContent.content_digest // empty' || true)"
-            [ -n "$worker_digest" ] && break
-            sleep 12
-          done
-          if [ -z "$worker_digest" ]; then
-            echo "::error::the Worker did not answer portfolio_overview with a content_digest"
-            exit 1
-          fi
-
           # The site rolls out in parallel through release-deploy; wait for it.
-          site_digest=""
+          # The Worker is read again on every attempt too: an edge may still
+          # serve the previous version for a short time after versions deploy,
+          # so a digest counts only if the Worker reports the tag being deployed.
+          deadline=1800
+          worker_release=""; worker_digest=""; site_digest=""; server_version=""
           for attempt in $(seq 1 60); do
-            site_digest="$(curl -fsS "https://dmitriimashkov.com/mcp-catalog.json?v=$TAG" | sha256sum | cut -d' ' -f1 || true)"
-            if [ "$site_digest" = "$worker_digest" ]; then
-              echo "Worker and site agree on $worker_digest"
+            server_version="$(curl -fsS --max-time 10 "${hdr[@]}" -X POST "$mcp" \
+              -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-worker-verify","version":"0"}}}' \
+              | jq -r '.result.serverInfo.version // empty' || true)"
+            overview="$(curl -fsS --max-time 10 "${hdr[@]}" -H 'MCP-Protocol-Version: 2025-11-25' -X POST "$mcp" \
+              -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"portfolio_overview","arguments":{}}}' || true)"
+            worker_release="$(printf '%s' "$overview" | jq -r '.result.structuredContent.release // empty' 2>/dev/null || true)"
+            worker_digest="$(printf '%s' "$overview" | jq -r '.result.structuredContent.content_digest // empty' 2>/dev/null || true)"
+            site_digest="$(curl -fsS --max-time 10 "https://dmitriimashkov.com/mcp-catalog.json?v=$TAG" | sha256sum | cut -d' ' -f1 || true)"
+            if [ "$worker_release" = "$TAG" ] && [ -n "$worker_digest" ] && [ "$worker_digest" = "$site_digest" ]; then
+              echo "Worker $worker_release and site agree on $worker_digest after ${SECONDS}s"
               exit 0
             fi
+            echo "attempt $attempt: initialize=${server_version:-none} release=${worker_release:-none} worker=${worker_digest:-none} site=${site_digest:-none}"
+            [ "$SECONDS" -ge "$deadline" ] && break
             sleep 30
           done
-          echo "::error::Worker content_digest $worker_digest does not match the site's mcp-catalog.json digest $site_digest after 30 minutes"
+          echo "::error::release $TAG: the Worker reports release ${worker_release:-none} with content_digest ${worker_digest:-none}, the site's mcp-catalog.json digest is ${site_digest:-none}, after ${SECONDS}s"
           exit 1
 
   rollback:

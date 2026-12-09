@@ -98,3 +98,58 @@ test('Cloudflare credentials appear only in step-level env', () => {
 test('release-please.yml does not mention mcp-worker', () => {
   assert.doesNotMatch(readFileSync(`${ROOT}.github/workflows/release-please.yml`, 'utf8'), /mcp-worker/);
 });
+
+const verifyStep = deploySteps.find((x) => /sha256sum/.test(x))!;
+const loopStart = verifyStep.indexOf('for attempt in $(seq 1 60); do');
+const loopEnd = verifyStep.lastIndexOf('\n          done\n') + '\n          done\n'.length;
+const loopBody = verifyStep.slice(loopStart, loopEnd);
+const uploadStep = deploySteps.find((x) => /wrangler versions upload/.test(x))!;
+
+test('the Worker digest is read only inside the verify loop', () => {
+  assert.equal(verifyStep.match(/for attempt in \$\(seq/g)?.length, 1);
+  assert.ok(loopStart >= 0 && loopEnd > loopStart);
+  const outside = verifyStep.slice(0, loopStart) + verifyStep.slice(loopEnd);
+  assert.doesNotMatch(outside, /portfolio_overview|mcp-catalog\.json\?|\.content_digest/);
+  for (const l of outside.split('\n').filter((x) => x.includes('worker_digest'))) {
+    assert.doesNotMatch(l, /curl/);
+  }
+});
+
+test('the verify loop checks the Worker release against the tag before comparing digests', () => {
+  assert.match(loopBody, /structuredContent\.release/);
+  const rel = loopBody.indexOf('"$worker_release" = "$TAG"');
+  const dig = loopBody.indexOf('"$worker_digest" = "$site_digest"');
+  assert.ok(rel >= 0 && dig > rel);
+});
+
+test('the failure message names tag, Worker release, both digests and time waited', () => {
+  const line = verifyStep.split('\n').find((l) => l.includes('::error::'))!;
+  for (const k of ['$TAG', 'worker_release', 'worker_digest', 'site_digest', 'SECONDS']) assert.ok(line.includes(k), k);
+});
+
+test('the verify step is bounded at 30 minutes', () => {
+  const n = Number(verifyStep.match(/seq 1 (\d+)/)![1]);
+  const sl = Number(verifyStep.match(/sleep (\d+)/)![1]);
+  assert.ok(n * sl <= 1800);
+  assert.ok(Number(verifyStep.match(/deadline=(\d+)/)?.[1]) <= 1800);
+  assert.match(verifyStep, /"\$SECONDS" -ge "\$deadline"/);
+  for (const l of verifyStep.split('\n').filter((x) => /\bcurl\b/.test(x) && !/^\s*#/.test(x))) {
+    assert.match(l, /--max-time/, l);
+  }
+});
+
+test('the upload step retries a bounded number of times', () => {
+  const n = Number(uploadStep.match(/for attempt in \$\(seq 1 (\d+)\)/)?.[1]);
+  assert.ok(n >= 2 && n <= 5, String(n));
+  const loopAt = uploadStep.indexOf('for attempt in');
+  const clear = uploadStep.indexOf('rm -f "$WRANGLER_OUTPUT_FILE_PATH"');
+  const up = uploadStep.indexOf('if npx wrangler versions upload');
+  assert.ok(loopAt >= 0 && loopAt < clear && clear < up);
+  assert.match(uploadStep, /sleep \d+/);
+  assert.match(uploadStep, /done\n[\s\S]*::error::[\s\S]*exit 1/);
+});
+
+test('the deploy step deploys only the uploaded version id', () => {
+  const s = deploySteps.find((x) => /wrangler versions deploy/.test(x))!;
+  assert.match(s, /\n {10}VERSION_ID: \$\{\{ steps\.upload\.outputs\.version_id \}\}\n/);
+});
