@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.71](https://github.com/mctlhq/portfolio/compare/0.1.70...0.1.71) (2026-12-09)
+
+
+### Features
+
+* **agents:** issue-272-q34-mcp-worker-verifies-against-a-stale ([3564556](https://github.com/mctlhq/portfolio/commit/35645563978c19255eec46ae6e6e153e5e9b2632))
+
+
+### Bug Fixes
+
+* **agents:** issue-272-q34-mcp-worker-verifies-against-a-stale ([57afa0f](https://github.com/mctlhq/portfolio/commit/57afa0ff4b89c871132d4fa7890c4090ae109d5b))
+* **journal:** close cycle 254 ([c31bf1f](https://github.com/mctlhq/portfolio/commit/c31bf1f8ec7a391096daeb3922de0e9ddf825a44))
+* **journal:** close cycle 254 ([95fd6a9](https://github.com/mctlhq/portfolio/commit/95fd6a9616c17a6f024d1ef9ded4e303309ba72e))
+
 ## [0.1.70](https://github.com/mctlhq/portfolio/compare/0.1.69...0.1.70) (2026-12-08)
 
 
