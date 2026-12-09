@@ -73,7 +73,9 @@ out-of-scope item from the issue appears in the proposal, and that the copy is
 present rather than referenced. If one is missing, the proposal is sent back,
 not approved.
 
-One DevLoop cycle at a time in this repository.
+One DevLoop cycle at a time in this repository. Cycles start in the order of
+their Q numbers: an open issue with a lower Q number is started before one with
+a higher number, unless the owner says otherwise for that issue.
 
 ## Site constraints
 
