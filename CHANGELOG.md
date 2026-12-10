@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.76](https://github.com/mctlhq/portfolio/compare/0.1.75...0.1.76) (2026-12-10)
+
+
+### Features
+
+* **agents:** issue-293-q39-r-sum-build-guards-and-pin-tests-tha ([e26e0e4](https://github.com/mctlhq/portfolio/commit/e26e0e408c78501ec7c392828e7e929e589cc76f))
+* **agents:** issue-293-q39-r-sum-build-guards-and-pin-tests-tha ([71fa035](https://github.com/mctlhq/portfolio/commit/71fa0356548a3b77549958a9ded2b4de7f2a63e3))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 283 ([d78291e](https://github.com/mctlhq/portfolio/commit/d78291edf78beddf3c66219866196fdd7424eaa9))
+* **journal:** close cycle 283 ([1946676](https://github.com/mctlhq/portfolio/commit/19466762bac82f157d5843fdc1a5b6a4f0df7b66))
+
+
+### Dependencies
+
+* bump astro from 7.4.2 to 7.4.14 ([853996f](https://github.com/mctlhq/portfolio/commit/853996f33c1a1f6ce84d204aaf3d90d0cc524a0a))
+
 ## [0.1.75](https://github.com/mctlhq/portfolio/compare/0.1.74...0.1.75) (2026-12-10)
 
 
