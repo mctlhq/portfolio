@@ -257,6 +257,13 @@ test('contactHeading and contactIntro carry their exact EN/RU values', () => {
   );
 });
 
+test('resumeLinkLabel and resumeLinkNote carry their exact EN/RU values', () => {
+  assert.equal(ui.resumeLinkLabel.en, 'Download résumé (PDF)');
+  assert.equal(ui.resumeLinkLabel.ru, 'Скачать резюме (PDF)');
+  assert.equal(ui.resumeLinkNote.en, 'One page, in English.');
+  assert.equal(ui.resumeLinkNote.ru, 'Одна страница, на английском.');
+});
+
 test('contactItems carries its exact four { label, href, text } entries per language, in order, with href/text identical across languages', () => {
   assert.deepEqual(ui.contactItems.en, [
     { label: 'Email', href: 'mailto:hello@dmitriimashkov.com', text: 'hello@dmitriimashkov.com' },

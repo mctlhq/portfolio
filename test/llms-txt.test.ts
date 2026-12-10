@@ -30,6 +30,7 @@ Email is the fastest way through.
 - [LinkedIn](https://www.linkedin.com/in/dmitriimashkov): linkedin.com/in/dmitriimashkov
 - [GitHub](https://github.com/mctlhq): github.com/mctlhq
 - [Telegram](https://t.me/MashkovD): Dmitrii Mashkov on Telegram — @MashkovD
+- [Download résumé (PDF)](https://dmitriimashkov.com/dmitrii-mashkov-resume.pdf): One page, in English.
 
 ## MCP
 
@@ -59,6 +60,18 @@ test('the contact section is built from ui.contactItems.en, in order', () => {
   assert.deepEqual(
     rows,
     ui.contactItems.en.map((c) => `- [${c.label}](${c.href}): ${c.text}`),
+  );
+});
+
+test('the resume line is built from ui and the generator path, after Telegram', () => {
+  const name = /const OUT = path\.join\(DIST_DIR, '([^']+\.pdf)'\)/.exec(
+    readFileSync(`${ROOT}scripts/render-resume.mjs`, 'utf8'),
+  )?.[1];
+  assert.ok(name);
+  const i = lines.findIndex((l) => l.startsWith('- [Telegram]'));
+  assert.equal(
+    lines[i + 1],
+    `- [${ui.resumeLinkLabel.en}](https://dmitriimashkov.com/${name}): ${ui.resumeLinkNote.en}`,
   );
 });
 

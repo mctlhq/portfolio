@@ -194,6 +194,11 @@ export const ui = {
     ],
   },
 
+  // resumeLinkLabel / resumeLinkNote (Q37, issue #282): the download link to
+  // the generated PDF, rendered after the contact list.
+  resumeLinkLabel: { en: 'Download résumé (PDF)', ru: 'Скачать резюме (PDF)' },
+  resumeLinkNote: { en: 'One page, in English.', ru: 'Одна страница, на английском.' },
+
   detailsRunSummary: { en: 'What I run', ru: 'Что я эксплуатирую' },
   detailsWorkSummary: { en: 'How I work', ru: 'Как я работаю' },
   // detailsContactSummary (issue #98, Q15): no longer rendered -- the
