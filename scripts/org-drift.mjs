@@ -30,7 +30,7 @@ export const SITE_REPO = 'mctlhq/portfolio';
 export const IGNORED_REPOS = [
   '.github',
   'portfolio',
-  'mctl-rule',
+  'mctl-rules', // private, internal rules
   'mctl-web', // the mctl.ai landing page; the site already links mctl.ai
   'mctl-docs', // the docs.mctl.ai sources; already linked from the mctl-api card
   'mctl-claude-remote', // internal operator tooling, not a product
@@ -38,6 +38,9 @@ export const IGNORED_REPOS = [
   'projects-mcp', // private customer-facing service
   'newton-mcp-gateway', // client work
   'mctl-pairdesk', // P2P exchange board; kept off the public portfolio by owner decision
+  'bridge-step0-sandbox', // throwaway sandbox, no real code
+  'mctl-support', // private
+  'pfeifenpatenschaft-backend', // private client work
 ];
 export const BOOTSTRAP_DIRS = [
   'platform-gitops/bootstrap/templates/core-infra',

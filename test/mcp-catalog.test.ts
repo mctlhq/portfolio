@@ -69,3 +69,7 @@ test('Q31: colophon page title carries the gloss; mctl-portal has four highlight
     assert.ok(hl.includes(h), h);
   }
 });
+
+test('Q40: the generated catalog does not name the decommissioned object store', () => {
+  assert.ok(!/minio/i.test(text));
+});

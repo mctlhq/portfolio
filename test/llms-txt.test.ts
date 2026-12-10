@@ -80,3 +80,7 @@ test('the listed tool names equal TOOL_NAMES', () => {
   assert.ok(m);
   assert.deepEqual(m[1].split(/,\s+/), TOOL_NAMES);
 });
+
+test('Q40: public/llms.txt does not name the decommissioned object store', () => {
+  assert.ok(!/minio/i.test(readFileSync(`${ROOT}public/llms.txt`, 'utf8')));
+});

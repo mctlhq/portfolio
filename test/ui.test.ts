@@ -291,10 +291,10 @@ test('ctaColophon and detailsContactSummary are still present and unchanged, eve
   assert.equal(ui.detailsContactSummary.ru, 'Контакты');
 });
 
-test('Q20: run and stack items name Valkey, MinIO and OpenTelemetry at indices 3 and 4', () => {
-  const en3 = 'CloudNativePG, Valkey and MinIO';
+test('Q20: run and stack items name CloudNativePG and Valkey, and OpenTelemetry, at indices 3 and 4', () => {
+  const en3 = 'CloudNativePG and Valkey';
   const en4 = 'VictoriaMetrics, Grafana, Loki and OpenTelemetry';
-  const ru3 = 'CloudNativePG, Valkey и MinIO';
+  const ru3 = 'CloudNativePG и Valkey';
   const ru4 = 'VictoriaMetrics, Grafana, Loki и OpenTelemetry';
   assert.equal(ui.detailsRunItems.en.length, 9);
   assert.equal(ui.detailsRunItems.ru.length, 9);
@@ -335,5 +335,11 @@ test('Q31: no stale Telegram handle or OAuth 2.0 under src/ and public/', async 
     const t = await readFile(f, 'utf8');
     assert.ok(!t.includes('t.me/dmitriimashkov'), `${f} has the old Telegram URL`);
     if (f.startsWith('src')) assert.ok(!t.includes('OAuth 2.0'), `${f} says OAuth 2.0`);
+  }
+});
+
+test('Q40: no run or stack item names the decommissioned object store', () => {
+  for (const items of [ui.detailsRunItems.en, ui.detailsRunItems.ru, ui.detailsStackItems.en, ui.detailsStackItems.ru]) {
+    for (const item of items) assert.ok(!/minio/i.test(item), item);
   }
 });
