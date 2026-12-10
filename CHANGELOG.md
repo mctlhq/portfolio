@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.74](https://github.com/mctlhq/portfolio/compare/0.1.73...0.1.74) (2026-12-10)
+
+
+### Features
+
+* **agents:** issue-282-q37-the-r-sum-link-on-the-home-page-and ([3370880](https://github.com/mctlhq/portfolio/commit/33708802a05a918ecd1fae1cb95170f476ee630b))
+* **agents:** issue-282-q37-the-r-sum-link-on-the-home-page-and ([70ee24e](https://github.com/mctlhq/portfolio/commit/70ee24e81da3dd1c275e8a367ba41143b27aa5cb))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 281 ([15d7952](https://github.com/mctlhq/portfolio/commit/15d79520979d65b3dc000f33e5c5b4ee58498b9a))
+* **journal:** close cycle 281 ([88919eb](https://github.com/mctlhq/portfolio/commit/88919ebe0508269e946ed71d263e59eb10ed9bb5))
+
 ## [0.1.73](https://github.com/mctlhq/portfolio/compare/0.1.72...0.1.73) (2026-12-09)
 
 
