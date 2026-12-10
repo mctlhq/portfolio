@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.75](https://github.com/mctlhq/portfolio/compare/0.1.74...0.1.75) (2026-12-10)
+
+
+### Features
+
+* **agents:** issue-283-q38-resume-url-in-portfolio-get-profile ([72a1650](https://github.com/mctlhq/portfolio/commit/72a165001750a56b8e610c90fdc6139043242607))
+* **agents:** issue-283-q38-resume-url-in-portfolio-get-profile ([04036f8](https://github.com/mctlhq/portfolio/commit/04036f82c3ca699eceda4fc54642e0b07b767057))
+* return resume_url from portfolio_get_profile ([02aa813](https://github.com/mctlhq/portfolio/commit/02aa8137b3922d282cd31828c71f406d95e3d61d))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 282 ([a7f2e93](https://github.com/mctlhq/portfolio/commit/a7f2e93ff19670552950680aa991b8fc6fd823a0))
+* **journal:** close cycle 282 ([3592b3c](https://github.com/mctlhq/portfolio/commit/3592b3c9d77397d90bdf5ef7bfcbcdc1634a8580))
+
+
+### Documentation
+
+* ADR-0007 allows added output properties against recorded schemas ([0eac0f0](https://github.com/mctlhq/portfolio/commit/0eac0f01d475a2c3f4e119cdc967384fc6adaadf))
+
 ## [0.1.74](https://github.com/mctlhq/portfolio/compare/0.1.73...0.1.74) (2026-12-10)
 
 
