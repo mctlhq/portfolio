@@ -27,9 +27,9 @@ const EXPECTED = {
     { item: 'k3s on Hetzner, provisioned with OpenTofu', evidence: [g('infrastructure/k3s-preview'), g('infrastructure/k3s-prod')], covers: [] },
     { item: 'ArgoCD, Argo Workflows and Argo Rollouts', evidence: [g('platform-gitops/argocd'), g('platform-gitops/argo-workflows'), g('platform-gitops/bootstrap/templates/core-infra/argo-rollouts.yaml')], covers: ['argo-workflows', 'argo-workflows-config', 'argo-rollouts'] },
     { item: 'HashiCorp Vault with External Secrets', evidence: [g('platform-gitops/bootstrap/templates/core-infra/vault.yaml'), g('platform-gitops/bootstrap/templates/core-infra/external-secrets.yaml')], covers: ['vault', 'vault-auto-unseal', 'vault-backup', 'vault-netpol', 'vault-human-auth-iac', 'external-secrets'] },
-    { item: 'CloudNativePG, Valkey and MinIO', evidence: [g('platform-gitops/bootstrap/templates/data/cloudnative-pg.yaml'), g('platform-gitops/infra-components/data/cnpg'), g('platform-gitops/bootstrap/templates/data/valkey.yaml'), g('platform-gitops/bootstrap/templates/data/minio.yaml')], covers: ['cloudnative-pg', 'cnpg-rbac', 'shared-pg', 'valkey', 'minio'] },
-    { item: 'VictoriaMetrics, Grafana, Loki and OpenTelemetry', evidence: [g('platform-gitops/bootstrap/templates/observability/monitoring.yaml'), g('platform-gitops/bootstrap/templates/observability/loki.yaml'), g('platform-gitops/bootstrap/templates/observability/otel-collector.yaml')], covers: ['monitoring', 'monitoring-externalsecret', 'loki', 'loki-datasource', 'promtail-podscrape', 'otel-collector'] },
-    { item: 'Traefik and cert-manager', evidence: [g('infrastructure/k3s-preview/extra-manifests/traefik-helmchartconfig.yaml.tpl'), g('infrastructure/k3s-preview/extra-manifests/cert-manager-helmchartconfig.yaml.tpl')], covers: ['traefik-origin-cert', 'traefik-origin-pull'] },
+    { item: 'CloudNativePG and Valkey', evidence: [g('platform-gitops/bootstrap/templates/data/cloudnative-pg.yaml'), g('platform-gitops/infra-components/data/cnpg'), g('platform-gitops/bootstrap/templates/data/valkey.yaml')], covers: ['cloudnative-pg', 'cnpg-rbac', 'shared-pg', 'valkey', 'plugin-barman-cloud'] },
+    { item: 'VictoriaMetrics, Grafana, Loki and OpenTelemetry', evidence: [g('platform-gitops/bootstrap/templates/observability/monitoring.yaml'), g('platform-gitops/bootstrap/templates/observability/loki.yaml'), g('platform-gitops/bootstrap/templates/observability/otel-collector.yaml')], covers: ['monitoring', 'monitoring-externalsecret', 'loki', 'loki-datasource', 'promtail-podscrape', 'otel-collector', 'grafana-iac', 'tempo-datasource', 'tracing'] },
+    { item: 'Traefik and cert-manager', evidence: [g('infrastructure/k3s-preview/extra-manifests/traefik-helmchartconfig.yaml.tpl'), g('infrastructure/k3s-preview/extra-manifests/cert-manager-helmchartconfig.yaml.tpl')], covers: ['traefik-origin-cert', 'traefik-origin-pull', 'cert-manager-dns01', 'traefik-podscrape'] },
     { item: 'Temporal', evidence: [g('platform-gitops/bootstrap/templates/data/temporal.yaml')], covers: ['temporal', 'temporal-web'] },
     { item: 'Backstage', evidence: [g('platform-gitops/backstage')], covers: [] },
     { item: 'Cloudflare', evidence: [g('infrastructure/cloudflare')], covers: [] },
@@ -41,7 +41,9 @@ const EXPECTED = {
   // forgejo: the owner chose to keep it off the list. zitadel: deployed
   // 2026-10-03; revisit once it is the primary sign-in path. reflector: copies
   // Secrets and ConfigMaps between namespaces; platform glue, not a showcase item.
-  ignored_components: ['image-prune', 'local-path-provisioner', 'academy-postgres-datasource', 'eval-candidates', 'eval-namespace', 'forgejo', 'zitadel', 'reflector'],
+  // descheduler: cluster housekeeping, not named on the page. obi-spike: an eBPF
+  // instrumentation spike, not a showcase item.
+  ignored_components: ['image-prune', 'local-path-provisioner', 'academy-postgres-datasource', 'eval-candidates', 'eval-namespace', 'forgejo', 'zitadel', 'reflector', 'descheduler', 'obi-spike'],
 };
 
 test('stack-evidence.json has the specified content and matches detailsStackItems.en in order', () => {
@@ -50,6 +52,10 @@ test('stack-evidence.json has the specified content and matches detailsStackItem
     evidence.items.map((i: { item: string }) => i.item),
     ui.detailsStackItems.en,
   );
+});
+
+test('stack-evidence.json no longer names the decommissioned object store', () => {
+  assert.ok(!/minio/i.test(readFileSync(`${ROOT}src/data/stack-evidence.json`, 'utf8')));
 });
 
 // ---- fixtures -------------------------------------------------------------
@@ -295,42 +301,49 @@ const S_AGENT = ['mctl', 'agent'].join('-');
 const S_PAIRDESK = ['mctl', 'pairdesk'].join('-');
 const S_BACKEND = ['pfeifenpatenschaft', 'backend'].join('-');
 const S_OPENCLAW = ['mctl', 'openclaw'].join('-');
-const SECTION_C = ['mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK];
+const SECTION_C = ['mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK, 'bridge-step0-sandbox', 'mctl-rules', 'mctl-support', S_BACKEND];
 
-// Snapshot of `gh repo list mctlhq` as observed on 2026-10-03.
-const LIVE_ORG_2026_10_03 = [
+// Snapshot of `gh repo list mctlhq` as observed on 2026-12-10.
+const LIVE_ORG_2026_12_10 = [
   repo('portfolio'),
   repo('mctl-gitops'),
-  repo('mctl-claude-remote'),
-  repo('.github'),
   repo('mctl-telegram'),
   repo('projects-mcp', { private: true }),
-  repo('mctl-agents'),
-  repo('mctl-academy'),
-  repo(S_AGENT),
-  repo('newton-mcp-gateway'),
   repo('mctl-api'),
-  repo('mctl-web'),
-  repo('mctl-design'),
-  repo('mctl-portal'),
-  repo('mctl-docs'),
-  repo('seerrsense'),
+  repo('mctl-academy'),
+  repo('mctl-agents'),
   repo('mctl-alice'),
-  repo(S_PAIRDESK),
+  repo('mctl-web'),
+  repo('mctl-portal'),
+  repo('mctl-claude-remote'),
+  repo('.github'),
+  repo('mctl-getmatch'),
+  repo('newton-mcp-gateway'),
+  repo('seerrsense'),
+  repo('mctl-support', { private: true }),
   repo('mctl-loyalty'),
+  repo(S_AGENT),
+  repo(S_BACKEND, { private: true }),
+  repo(S_PAIRDESK),
+  repo('mctl-design'),
+  repo('mctl-docs'),
+  repo('mctl-glovo'),
+  repo('mctl-coolify-mcp'),
+  repo('mctl-rules', { private: true }),
+  repo('bridge-step0-sandbox'),
   repo(S_OPENCLAW, { fork: true, archived: true }),
-  repo(S_BACKEND, { private: true, archived: true }),
   repo('mctl-mcp', { archived: true }),
-  repo('mctl-rule', { private: true }),
   repo('mctl-trading-data', { archived: true }),
 ];
-const LIVE_BOOTSTRAP = [
-  'argo-rollouts', 'argo-workflows-config', 'argo-workflows', 'cnpg-rbac', 'external-secrets', 'image-prune',
-  'local-path-provisioner', 'reflector', 'traefik-origin-cert', 'traefik-origin-pull', 'vault-auto-unseal',
-  'vault-backup', 'vault-netpol', 'vault', 'zitadel',
-  'cloudnative-pg', 'forgejo', 'minio', 'shared-pg', 'temporal-web', 'temporal', 'valkey',
-  'academy-postgres-datasource', 'eval-candidates', 'eval-namespace', 'loki-datasource', 'loki',
-  'monitoring-externalsecret', 'monitoring', 'otel-collector', 'promtail-podscrape',
+// The bootstrap listing of mctl-gitops (core-infra, data, observability) as observed on 2026-12-10.
+const LIVE_BOOTSTRAP_2026_12_10 = [
+  'argo-rollouts', 'argo-workflows-config', 'argo-workflows', 'cert-manager-dns01', 'cnpg-rbac', 'descheduler',
+  'external-secrets', 'image-prune', 'local-path-provisioner', 'reflector', 'traefik-origin-cert',
+  'traefik-origin-pull', 'vault-auto-unseal', 'vault-backup', 'vault-human-auth-iac', 'vault-netpol', 'vault', 'zitadel',
+  'cloudnative-pg', 'forgejo', 'plugin-barman-cloud', 'shared-pg', 'temporal-web', 'temporal', 'valkey',
+  'academy-postgres-datasource', 'eval-candidates', 'eval-namespace', 'grafana-iac', 'loki-datasource', 'loki',
+  'monitoring-externalsecret', 'monitoring', 'obi-spike', 'otel-collector', 'promtail-podscrape',
+  'tempo-datasource', 'tracing', 'traefik-podscrape',
 ];
 const realCards = () =>
   cardsFromMarkdown(
@@ -339,10 +352,8 @@ const realCards = () =>
       .sort()
       .map((n) => ({ text: readFileSync(`${ROOT}src/content/projects/${n}`, 'utf8') })),
   );
-// The 2026-10-04 bootstrap listing: 2026-10-03 plus vault-human-auth-iac (Terraform for Vault's human auth).
-const LIVE_BOOTSTRAP_2026_10_04 = [...LIVE_BOOTSTRAP, 'vault-human-auth-iac'];
-const liveFixture = (ev: any = evidence, bootstrap: string[] = LIVE_BOOTSTRAP): any => ({
-  orgRepos: LIVE_ORG_2026_10_03,
+const liveFixture = (ev: any = evidence, bootstrap: string[] = LIVE_BOOTSTRAP_2026_12_10): any => ({
+  orgRepos: LIVE_ORG_2026_12_10,
   cards: realCards(),
   evidence: ev,
   evidenceResults: ev.items.flatMap((i: any) => i.evidence.map((e: any) => ({ ...e, result: 'present' }))),
@@ -350,11 +361,18 @@ const liveFixture = (ev: any = evidence, bootstrap: string[] = LIVE_BOOTSTRAP): 
 });
 
 test('IGNORED_REPOS is the specified list', () => {
-  assert.deepEqual(IGNORED_REPOS, ['.github', 'portfolio', 'mctl-rule', 'mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK]);
+  assert.deepEqual(IGNORED_REPOS, ['.github', 'portfolio', 'mctl-rules', 'mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK, 'bridge-step0-sandbox', 'mctl-support', S_BACKEND]);
 });
 
-test('over the 2026-10-03 organisation the only drift is the one repository awaiting its rename', () => {
-  assert.deepEqual(computeDrift(liveFixture()), { ...EMPTY, uncardedRepos: [{ name: S_AGENT, private: false, fork: false }] });
+test('over the 2026-12-10 organisation and bootstrap listing the only drift is the four repositories awaiting their cards', () => {
+  assert.deepEqual(computeDrift(liveFixture()), {
+    ...EMPTY,
+    uncardedRepos: [S_AGENT, 'mctl-coolify-mcp', 'mctl-getmatch', 'mctl-glovo'].map((name) => ({ name, private: false, fork: false })),
+  });
+});
+
+test('the four repositories awaiting cards are not ignored', () => {
+  for (const name of [S_AGENT, 'mctl-coolify-mcp', 'mctl-getmatch', 'mctl-glovo']) assert.ok(!IGNORED_REPOS.includes(name));
 });
 
 for (const name of SECTION_C) {
@@ -371,7 +389,7 @@ for (const name of SECTION_C) {
   });
 }
 
-for (const name of ['valkey', 'minio', 'otel-collector']) {
+for (const name of ['valkey', 'otel-collector', 'plugin-barman-cloud', 'cert-manager-dns01', 'traefik-podscrape', 'grafana-iac', 'tempo-datasource', 'tracing']) {
   test(`removing ${name} from the evidence covers makes it a candidate`, () => {
     const ev = JSON.parse(JSON.stringify(evidence));
     for (const i of ev.items) i.covers = i.covers.filter((c: string) => c !== name);
@@ -379,18 +397,18 @@ for (const name of ['valkey', 'minio', 'otel-collector']) {
   });
 }
 
-test('over the 2026-10-04 bootstrap listing vault-human-auth-iac is covered, not a candidate', () => {
-  assert.deepEqual(computeDrift(liveFixture(evidence, LIVE_BOOTSTRAP_2026_10_04)).candidateComponents, []);
+test('over the 2026-12-10 bootstrap listing vault-human-auth-iac is covered, not a candidate', () => {
+  assert.deepEqual(computeDrift(liveFixture(evidence, LIVE_BOOTSTRAP_2026_12_10)).candidateComponents, []);
   assert.ok(!evidence.ignored_components.includes('vault-human-auth-iac'));
 });
 
 test('removing vault-human-auth-iac from the evidence covers makes it a candidate', () => {
   const ev = JSON.parse(JSON.stringify(evidence));
   for (const i of ev.items) i.covers = i.covers.filter((c: string) => c !== 'vault-human-auth-iac');
-  assert.deepEqual(computeDrift(liveFixture(ev, LIVE_BOOTSTRAP_2026_10_04)).candidateComponents, ['vault-human-auth-iac']);
+  assert.deepEqual(computeDrift(liveFixture(ev, LIVE_BOOTSTRAP_2026_12_10)).candidateComponents, ['vault-human-auth-iac']);
 });
 
-for (const name of ['forgejo', 'zitadel', 'reflector']) {
+for (const name of ['forgejo', 'zitadel', 'reflector', 'descheduler', 'obi-spike']) {
   test(`removing ${name} from ignored_components makes it a candidate`, () => {
     const ev = JSON.parse(JSON.stringify(evidence));
     ev.ignored_components = ev.ignored_components.filter((c: string) => c !== name);
