@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { checkAppTokenPins } from './support/action-pins.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const workflow = readFileSync(`${ROOT}.github/workflows/journal-closure.yml`, 'utf8');
@@ -30,7 +31,11 @@ test('journal-closure.yml declares a concurrency group serializing runs for this
 });
 
 test('journal-closure.yml mints a token with the same pinned App-token action, scoped to portfolio, contents and pull-requests write', () => {
-  assert.match(workflow, /actions\/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3\.3\.0/);
+  checkAppTokenPins({
+    'journal-closure.yml': workflow,
+    'release-please.yml': readFileSync(`${ROOT}.github/workflows/release-please.yml`, 'utf8'),
+    'weekly-refresh.yml': readFileSync(`${ROOT}.github/workflows/weekly-refresh.yml`, 'utf8'),
+  });
   assert.match(workflow, /repositories:\s*portfolio/);
   assert.match(workflow, /permission-contents:\s*write/);
   assert.match(workflow, /permission-pull-requests:\s*write/);

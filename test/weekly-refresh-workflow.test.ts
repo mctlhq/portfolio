@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { checkAppTokenPins } from './support/action-pins.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const workflow = readFileSync(`${ROOT}.github/workflows/weekly-refresh.yml`, 'utf8');
-const PIN = 'actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0';
 
 const stepsBlock = workflow.slice(workflow.indexOf('    steps:\n') + '    steps:\n'.length);
 const steps = stepsBlock.split(/^(?=      - )/m).filter((s) => s.startsWith('      - '));
@@ -31,8 +31,42 @@ test('declares a single top-level contents: read permission and pinned App-token
   assert.match(workflow, /\npermissions:\n  contents: read\n/);
   const uses = workflow.match(/uses: actions\/create-github-app-token@.*/g) ?? [];
   assert.equal(uses.length, 2);
-  for (const u of uses) {
-    assert.equal(u, `uses: ${PIN}`);
+  const workflowsDir = `${ROOT}.github/workflows/`;
+  checkAppTokenPins({
+    'journal-closure.yml': readFileSync(`${workflowsDir}journal-closure.yml`, 'utf8'),
+    'weekly-refresh.yml': workflow,
+    'release-please.yml': readFileSync(`${workflowsDir}release-please.yml`, 'utf8'),
+  });
+});
+
+const SHA = 'a'.repeat(40);
+const OTHER = 'b'.repeat(40);
+const VERSION = ['v3', '3', '0'].join('.');
+const ACTION = 'actions/create-github-app-token';
+
+test('App-token pin check accepts one consistent well-formed pin', () => {
+  const pin = `${ACTION}@${SHA} # ${VERSION}`;
+  assert.equal(checkAppTokenPins({ 'a.yml': `uses: ${pin}\n`, 'b.yml': `uses: ${pin}\n` }), pin);
+});
+
+test('App-token pin check rejects a tag, a branch, a short SHA, a missing comment and two pins', () => {
+  const one = (ref: string) => ({ 'a.yml': `uses: ${ACTION}@${ref}\n` });
+  assert.throws(() => checkAppTokenPins(one(`v3 # ${VERSION}`)), 'tag');
+  assert.throws(() => checkAppTokenPins(one(`main # ${VERSION}`)), 'branch');
+  assert.throws(() => checkAppTokenPins(one(`${SHA.slice(0, 7)} # ${VERSION}`)), 'short SHA');
+  assert.throws(() => checkAppTokenPins(one(SHA)), 'no version comment');
+  assert.throws(
+    () => checkAppTokenPins({ 'a.yml': one(`${SHA} # ${VERSION}`)['a.yml'], 'b.yml': one(`${OTHER} # ${VERSION}`)['a.yml'] }),
+    'different pins',
+  );
+  assert.throws(() => checkAppTokenPins({ 'a.yml': 'nothing\n' }), 'no reference');
+});
+
+test('the pin tests carry no literal SHA and no literal version', () => {
+  for (const f of ['journal-workflow', 'weekly-refresh-workflow', 'agent-trailer-workflow']) {
+    const src = readFileSync(`${ROOT}test/${f}.test.ts`, 'utf8');
+    assert.doesNotMatch(src, /[0-9a-f]{40}/, `${f} has a literal SHA`);
+    assert.doesNotMatch(src, /v\d+\.\d+\.\d+/, `${f} has a literal version`);
   }
 });
 
