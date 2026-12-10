@@ -183,6 +183,7 @@ export function registerToolDefinitions(server) {
           source_url: z.string(),
         }),
         contact_note: z.object({ text: z.string(), source_url: z.string() }),
+        resume_url: z.string(),
       }),
       annotations: READ_ONLY,
     },

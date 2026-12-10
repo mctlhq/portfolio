@@ -14,7 +14,7 @@ const keys = (o: object) => Object.keys(o).sort();
 for (const lang of ['en', 'ru'] as const) {
   test(`portfolio_get_profile ${lang} equals ui.ts`, async () => {
     const p = await profile({ lang });
-    assert.deepEqual(keys(p), ['about', 'capabilities', 'contact_note', 'contacts', 'how_i_work']);
+    assert.deepEqual(keys(p), ['about', 'capabilities', 'contact_note', 'contacts', 'how_i_work', 'resume_url']);
     assert.deepEqual(keys(p.about), ['paragraphs', 'source_url']);
     assert.deepEqual(p.about.paragraphs, ui.aboutParagraphs[lang]);
     assert.deepEqual(keys(p.capabilities), ['items', 'source_url']);
@@ -67,6 +67,9 @@ test('portfolio_get_profile is read-only and strict', async () => {
   assert.equal(tool.inputSchema.additionalProperties, false);
   assert.deepEqual(Object.keys(tool.inputSchema.properties), ['lang']);
   assert.ok(tool.outputSchema);
+  assert.deepEqual(tool.outputSchema.properties.resume_url, { type: 'string' });
+  assert.ok(tool.outputSchema.required.includes('resume_url'));
+  assert.equal(tool.outputSchema.required.at(-1), 'resume_url');
   for (const args of [{ lang: 'de' }, { x: 1 }]) {
     const { json } = await callTool(handler, 'portfolio_get_profile', args);
     assert.equal(json.result.isError, true);
@@ -79,4 +82,25 @@ test('the home-page ids in index.astro are the ones HOME_IDS names', () => {
   for (const id of Object.values<string>(HOME_IDS)) {
     assert.ok(new RegExp(`\\bid="${id}"`).test(page), `index.astro carries id="${id}"`);
   }
+});
+
+const RESUME_URL = 'https://dmitriimashkov.com/dmitrii-mashkov-resume.pdf';
+
+test('resume_url is the same absolute URL for every lang', async () => {
+  for (const args of [undefined, {}, { lang: 'en' }, { lang: 'ru' }]) {
+    assert.equal((await profile(args)).resume_url, RESUME_URL);
+  }
+});
+
+test('the catalog profile carries exactly the five blocks and resume_url', () => {
+  const catalog = JSON.parse(readFileSync(`${ROOT}public/mcp-catalog.json`, 'utf8'));
+  assert.deepEqual(keys(catalog.profile), ['about', 'capabilities', 'contact_note', 'contacts', 'how_i_work', 'resume_url']);
+  assert.equal(catalog.profile.resume_url, RESUME_URL);
+});
+
+test('the file name of resume_url is the one render-resume.mjs writes', async () => {
+  const generator = readFileSync(`${ROOT}scripts/render-resume.mjs`, 'utf8');
+  const name = /const OUT = path\.join\(DIST_DIR, '([^']+\.pdf)'\)/.exec(generator)?.[1];
+  assert.ok(name);
+  assert.equal((await profile()).resume_url, `https://dmitriimashkov.com/${name}`);
 });

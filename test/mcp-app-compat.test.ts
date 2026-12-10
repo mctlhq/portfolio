@@ -1,5 +1,6 @@
 // R23, R24: the MCP App change is additive. tools/list differs from the 0.1.68
-// fixture only by `_meta` on four tools; tools/call is byte for byte the same,
+// fixture only by `_meta` on four tools and by `resume_url` in the output
+// schema of portfolio_get_profile; tools/call is byte for byte the same,
 // whether or not the client announced the MCP Apps extension.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,14 @@ test('tools/list without _meta equals the 0.1.68 fixture byte for byte', () => {
     }
     delete tool._meta;
   }
+  // `resume_url` was added to portfolio_get_profile after 0.1.68 (ADR-0007: an
+  // added output property is allowed); it is checked, then removed, so the rest
+  // is still compared byte for byte.
+  const out = list.tools.find((t: any) => t.name === 'portfolio_get_profile').outputSchema;
+  assert.deepEqual(out.properties.resume_url, { type: 'string' });
+  assert.ok(out.required.includes('resume_url'));
+  delete out.properties.resume_url;
+  out.required = out.required.filter((k: string) => k !== 'resume_url');
   assert.equal(JSON.stringify(list), read('tools-list.json'));
 });
 
