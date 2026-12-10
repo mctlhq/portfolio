@@ -78,3 +78,30 @@ export function compatProblems(previous: ToolsList, current: ToolsList): string[
   }
   return out;
 }
+
+/**
+ * Deep copy of a JSON Schema with the `additionalProperties` keyword removed
+ * from every schema node (ADR-0007: an output property added since a recorded
+ * release is allowed). Schema-aware: it recurses into `properties` values,
+ * `items` and `anyOf` branches, so a property that is merely *named*
+ * `additionalProperties` is kept. Every other keyword is copied unchanged.
+ */
+export function withoutAdditionalProperties<T extends Schema>(schema: T): T {
+  const node = (s: any): any => {
+    if (Array.isArray(s)) return s.map(node);
+    if (s === null || typeof s !== 'object') return s;
+    const out: Record<string, any> = {};
+    for (const [key, value] of Object.entries(s)) {
+      if (key === 'additionalProperties') continue;
+      if (key === 'properties' && value && typeof value === 'object') {
+        out[key] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, node(v)]));
+      } else if (key === 'items' || key === 'anyOf') {
+        out[key] = node(value);
+      } else {
+        out[key] = JSON.parse(JSON.stringify(value));
+      }
+    }
+    return out;
+  };
+  return node(schema);
+}

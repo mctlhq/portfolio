@@ -1,6 +1,7 @@
 // Compatibility rule of ADR-0007 (R20-R23): the current tools/list against every
 // recorded test/fixtures/mcp-*/tools-list.json, and every result of every
-// recorded tool against that fixture's outputSchema.
+// recorded tool against that fixture's outputSchema, with `additionalProperties`
+// ignored (an added output property is allowed) and every other constraint kept.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -8,7 +9,7 @@ import { Validator } from '@cfworker/json-schema';
 // @ts-ignore plain .mjs
 import { TOOLS_LIST_RESULT } from '../worker/generated/protocol.mjs';
 import { EXPECTED_SLUGS } from './support/expected-projects.ts';
-import { compatProblems } from './support/mcp-compat.ts';
+import { compatProblems, withoutAdditionalProperties } from './support/mcp-compat.ts';
 import { callTool, makeHandler, ROOT } from './support/mcp.ts';
 
 const current = JSON.parse(TOOLS_LIST_RESULT);
@@ -42,7 +43,7 @@ for (const fx of fixtures) {
     };
     let checked = 0;
     for (const tool of fx.list.tools) {
-      const validator = new Validator(tool.outputSchema, '2020-12');
+      const validator = new Validator(withoutAdditionalProperties(tool.outputSchema), '2020-12');
       for (const args of calls(tool.name)) {
         const { json } = await callTool(handler, tool.name, args);
         assert.ok(json.result && !json.result.isError, `${tool.name} ${JSON.stringify(args)}`);
@@ -109,4 +110,59 @@ test('the checker accepts added tools, properties and descriptions', () => {
   tool(next, 'portfolio_overview').description = 'changed';
   tool(next, 'portfolio_metrics').outputSchema.properties.added = { type: 'string' };
   assert.deepEqual(compatProblems(copy(), next), []);
+});
+
+// Relaxed validation of results against a recorded output schema.
+const recorded = (name: string) => tool(copy(), name).outputSchema;
+const relaxed = (name: string) => new Validator(withoutAdditionalProperties(recorded(name)), '2020-12');
+const strict = (name: string) => new Validator(recorded(name), '2020-12');
+const result = async (name: string, args: unknown) => {
+  const { handler } = await makeHandler();
+  return (await callTool(handler, name, args)).json.result.structuredContent;
+};
+
+test('an added top-level and nested output property validates once additionalProperties is ignored', async () => {
+  const sc = await result('portfolio_list_projects', {});
+  assert.ok(relaxed('portfolio_list_projects').validate(sc).valid);
+  const added = JSON.parse(JSON.stringify(sc));
+  added.extra_top = 'x';
+  added.projects[0].extra_nested = 1;
+  assert.ok(relaxed('portfolio_list_projects').validate(added).valid);
+  assert.equal(strict('portfolio_list_projects').validate(added).valid, false);
+});
+
+test('a result missing a required property fails the relaxed schema', async () => {
+  const sc = JSON.parse(JSON.stringify(await result('portfolio_metrics', {})));
+  const key = Object.keys(sc)[0];
+  delete sc[key];
+  assert.equal(relaxed('portfolio_metrics').validate(sc).valid, false);
+});
+
+test('a result whose property has another type fails the relaxed schema', async () => {
+  const sc = JSON.parse(JSON.stringify(await result('portfolio_metrics', {})));
+  sc.snapshot_generated_at = 5;
+  assert.equal(relaxed('portfolio_metrics').validate(sc).valid, false);
+});
+
+test('compatProblems still reports a removed output property and a changed output type', () => {
+  const removed = copy();
+  delete tool(removed, 'portfolio_metrics').outputSchema.properties.snapshot_generated_at;
+  assert.match(compatProblems(copy(), removed).join('\n'), /portfolio_metrics output\.snapshot_generated_at: removed/);
+  const retyped = copy();
+  tool(retyped, 'portfolio_metrics').outputSchema.properties.snapshot_generated_at.type = 'number';
+  assert.match(compatProblems(copy(), retyped).join('\n'), /type changed/);
+});
+
+test('withoutAdditionalProperties keeps every other keyword and does not mutate its input', () => {
+  const original = recorded('portfolio_list_projects');
+  const before = JSON.stringify(original);
+  const out = withoutAdditionalProperties(original);
+  assert.equal(JSON.stringify(original), before);
+  assert.ok(!JSON.stringify(out).includes('additionalProperties'));
+  assert.deepEqual(out.required, original.required);
+  assert.equal(out.type, original.type);
+  assert.deepEqual(out.properties.projects.items.required, original.properties.projects.items.required);
+  assert.equal(out.properties.projects.type, original.properties.projects.type);
+  const named = withoutAdditionalProperties({ type: 'object', additionalProperties: false, properties: { additionalProperties: { type: 'string' } } });
+  assert.deepEqual(named, { type: 'object', properties: { additionalProperties: { type: 'string' } } });
 });
