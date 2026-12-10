@@ -5,7 +5,9 @@
 // dist/, so it runs after `astro build` (see the `build` script) and skips
 // when there is no PDF. A parse failure is a test failure, never a skip.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -279,4 +281,60 @@ test('the four contact runs are link annotations to the contactItems hrefs, in o
     readPdf().links,
     ui.contactItems.en.map((c: any) => c.href),
   );
+});
+
+function renderWith(patch: (d: any) => void): { status: number | null; stderr: string; out: string; exists: boolean; cleanup: () => void } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'resume-guard-'));
+  const data = JSON.parse(readFileSync(path.join(ROOT, 'src/data/resume.json'), 'utf8'));
+  patch(data);
+  const dataFile = path.join(dir, 'resume-data.json');
+  const out = path.join(dir, 'out.pdf');
+  writeFileSync(dataFile, JSON.stringify(data));
+  writeFileSync(out, 'x');
+  const r = spawnSync(process.execPath, ['scripts/render-resume.mjs', '--data', dataFile, '--out', out], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  return {
+    status: r.status,
+    stderr: r.stderr,
+    out,
+    exists: existsSync(out),
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+test('renderer fails on a run that ends past the right margin and deletes the stale PDF', () => {
+  const title = 'Development Team Lead '.repeat(12).trim();
+  const r = renderWith((d) => {
+    d.experience[0].title = title;
+  });
+  try {
+    assert.notEqual(r.status, 0);
+    assert.ok(r.stderr.startsWith('render-resume:'), r.stderr);
+    assert.ok(r.stderr.includes(title));
+    assert.ok(r.stderr.includes('past the right margin'));
+    assert.equal(r.exists, false);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test('renderer fails on a run that overlaps the next run on its line', () => {
+  const role = 'Senior Platform Engineer and Principal Infrastructure Architect';
+  let location = '';
+  const r = renderWith((d) => {
+    d.role = role;
+    location = d.location;
+  });
+  try {
+    assert.notEqual(r.status, 0);
+    assert.ok(r.stderr.startsWith('render-resume:'), r.stderr);
+    assert.ok(r.stderr.includes(role));
+    assert.ok(r.stderr.includes('overlaps'));
+    assert.ok(r.stderr.includes(location));
+    assert.equal(r.exists, false);
+  } finally {
+    r.cleanup();
+  }
 });

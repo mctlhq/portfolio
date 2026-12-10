@@ -21,20 +21,34 @@ function htmlFiles(dir: string): string[] {
   return out;
 }
 
+const TERMS: [string, RegExp][] = [
+  ['Libertex', /\bLibertex\b/],
+  ['Magnit', /\bMagnit\b/],
+  ['ITM', /\bITM\b/],
+];
+
+function leaks(text: string): string[] {
+  return TERMS.filter(([, re]) => re.test(text)).map(([name]) => name);
+}
+
+test('leak matching is whole-word and needs no dist/', () => {
+  assert.deepEqual(leaks('worked at Magnit.'), ['Magnit']);
+  assert.deepEqual(leaks('Libertex Group'), ['Libertex']);
+  assert.deepEqual(leaks('ITM \u2014 the IT company'), ['ITM']);
+  assert.deepEqual(leaks('order of Magnitude'), []);
+  assert.deepEqual(leaks('SUBMITMENT'), []);
+  assert.deepEqual(leaks('ITMX'), []);
+});
+
 test('no employer name appears in any HTML page, the MCP catalog or llms.txt', { skip }, () => {
   const others = ['mcp-catalog.json', 'llms.txt'].map((f) => path.join(DIST, f));
   for (const f of others) assert.ok(existsSync(f), `${path.relative(ROOT, f)} is missing`);
   const files = [...htmlFiles(DIST), ...others];
   assert.ok(files.length > 2);
-  const terms: [string, RegExp][] = [
-    ['Libertex', /Libertex/],
-    ['Magnit', /Magnit/],
-    ['ITM', /\bITM\b/],
-  ];
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
-    for (const [name, re] of terms) {
-      assert.ok(!re.test(text), `${path.relative(ROOT, file)} names ${name}`);
+    for (const name of leaks(text)) {
+      assert.fail(`${path.relative(ROOT, file)} names ${name}`);
     }
   }
 });

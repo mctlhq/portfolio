@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { checkTrailerPin } from './support/action-pins.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const workflow = readFileSync(`${ROOT}.github/workflows/agent-trailer-check.yml`, 'utf8');
-const USES = 'mctlhq/.github/.github/workflows/agent-trailer.yml@afb232838c79279141d293e6ce311f3ec664bfbc';
 
 test('triggers only on the four pull_request types', () => {
   assert.ok(
@@ -27,10 +27,21 @@ test('top-level permissions are empty and the job grants only issues and pull-re
 });
 
 test('calls the reusable workflow at the pinned 40-hex SHA, exactly once', () => {
-  const uses = workflow.match(/^\s*uses:.*$/gm) ?? [];
-  assert.equal(uses.length, 1);
-  assert.equal(uses[0].trim(), `uses: ${USES}`);
-  assert.match(uses[0], /@[0-9a-f]{40}$/);
+  checkTrailerPin(workflow);
+});
+
+const SHA = 'a'.repeat(40);
+const TRAILER = 'uses: mctlhq/.github/.github/workflows/agent-trailer.yml';
+
+test('trailer pin check accepts one well-formed line', () => {
+  assert.equal(checkTrailerPin(`  ${TRAILER}@${SHA}\n`), `${TRAILER}@${SHA}`);
+});
+
+test('trailer pin check rejects a tag, a branch, a short SHA and two uses lines', () => {
+  for (const ref of ['v1', 'main', SHA.slice(0, 7)]) {
+    assert.throws(() => checkTrailerPin(`  ${TRAILER}@${ref}\n`), `${ref} must fail`);
+  }
+  assert.throws(() => checkTrailerPin(`  ${TRAILER}@${SHA}\n  ${TRAILER}@${SHA}\n`));
 });
 
 test('warn-only: no enforce and no with block', () => {
