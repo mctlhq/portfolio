@@ -201,6 +201,7 @@ export const TOOLS = {
           source_url: p.contacts.source_url,
         },
         contact_note: { text: pick(p.contact_note.text, l), source_url: p.contact_note.source_url },
+        ...(p.resume_url === undefined ? {} : { resume_url: p.resume_url }),
       });
     },
   },

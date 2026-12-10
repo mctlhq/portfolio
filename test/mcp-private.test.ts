@@ -1,6 +1,6 @@
 // R21: a private project exposes only what its card renders.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +12,8 @@ function fixture(withRepo: boolean) {
   const dir = mkdtempSync(path.join(tmpdir(), 'mcp-private-'));
   cpSync(`${ROOT}src`, `${dir}/src`, { recursive: true });
   cpSync(`${ROOT}package.json`, `${dir}/package.json`);
+  mkdirSync(`${dir}/scripts`);
+  cpSync(`${ROOT}scripts/render-resume.mjs`, `${dir}/scripts/render-resume.mjs`);
   for (const lang of ['en', 'ru']) {
     const file = `${dir}/src/content/projects/mctl-loyalty.${lang}.md`;
     let raw = readFileSync(file, 'utf8');

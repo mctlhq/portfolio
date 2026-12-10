@@ -24,7 +24,7 @@ test('every source_url resolves and every block equals the page text', { skip },
 
   for (const lang of ['en', 'ru'] as const) {
     const p = (await callTool(handler, 'portfolio_get_profile', { lang })).json.result.structuredContent;
-    for (const block of Object.values<any>(p)) {
+    for (const block of [p.about, p.capabilities, p.how_i_work, p.contacts, p.contact_note]) {
       assert.ok(block.source_url.startsWith('https://dmitriimashkov.com/#'), block.source_url);
       assert.ok(ids.has(fragment(block.source_url)), `${lang} ${block.source_url}`);
     }

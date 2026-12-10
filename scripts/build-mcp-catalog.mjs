@@ -193,12 +193,16 @@ export async function buildCatalog({ root }) {
   if (ui.contactItems.ru.length !== ui.contactItems.en.length) {
     fail('src/i18n/ui.ts', 'contactItems: en and ru differ in length');
   }
+  const generator = await readFile(path.join(root, 'scripts/render-resume.mjs'), 'utf8');
+  const resumeFile = /const OUT = path\.join\(DIST_DIR, '([^']+\.pdf)'\)/.exec(generator);
+  if (!resumeFile) fail('scripts/render-resume.mjs', 'output file name not found');
   const profile = {
     about: { paragraphs: pairList('aboutParagraphs'), source_url: homeUrl(HOME_IDS.about) },
     capabilities: { items: pairList('capabilityItems'), source_url: homeUrl(HOME_IDS.capabilities) },
     how_i_work: { items: pairList('detailsWorkItems'), source_url: homeUrl(HOME_IDS.howIWork) },
     contacts: { items: contacts, source_url: homeUrl(HOME_IDS.contact) },
     contact_note: { text: pair('contactIntro'), source_url: homeUrl(HOME_IDS.contact) },
+    resume_url: `${SITE}/${resumeFile[1]}`,
   };
   const { github, mctl } = metrics.sources;
   const item = (key, source, src, extra = {}) => ({
