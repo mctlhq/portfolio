@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.77](https://github.com/mctlhq/portfolio/compare/0.1.76...0.1.77) (2026-12-11)
+
+
+### Features
+
+* **agents:** issue-294-q40-drift-cleanup-minio-is-gone-ignore-l ([2e61c4e](https://github.com/mctlhq/portfolio/commit/2e61c4e3569e8cc433c246ebe861fc7a04dff71a))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 293 ([4702de5](https://github.com/mctlhq/portfolio/commit/4702de5c23bcd131fb355d51a89e6766802143c2))
+* **journal:** close cycle 293 ([5d23ef2](https://github.com/mctlhq/portfolio/commit/5d23ef20e20e51a1bfcfabb383bc85b7ac9e2bd9))
+
 ## [0.1.76](https://github.com/mctlhq/portfolio/compare/0.1.75...0.1.76) (2026-12-10)
 
 
