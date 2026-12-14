@@ -89,14 +89,14 @@ async function pruneDir(dir, keepNames) {
   }
 }
 
-const MCTL_VERSION = '0.5.0';
+const MCTL_VERSION = '0.23.0';
 const MCTL_BASE = `https://ui.mctl.ai/${MCTL_VERSION}/`;
 const MCTL_FILES = ['mctl.css', 'global.css', 'prose.css'];
 const MCTL_DIR = path.join(ROOT, 'public/assets/mctl');
 
 // SHA-256 of each file at MCTL_VERSION, pinned from the copy in
 // public/assets/mctl/ already committed and reviewed in this repo. The
-// `/0.5.0/` path segment names a version but ui.mctl.ai is a plain origin,
+// `/0.23.0/` path segment names a version but ui.mctl.ai is a plain origin,
 // not an immutable content-addressed registry -- nothing stops it from
 // serving different bytes under the same path later. Comparing against this
 // pinned digest turns that into a loud, deliberate failure instead of a
@@ -104,9 +104,9 @@ const MCTL_DIR = path.join(ROOT, 'public/assets/mctl');
 // re-pin (e.g. alongside a genuine upstream 0.5.0 republish), never as a
 // reflexive fix for a failing vendor run.
 const MCTL_SHA256 = {
-  'mctl.css': 'baf7fec102ffa91d38a6a6bdcc8e2084dc4d3554674ef8dea1e10e46495dba62',
-  'global.css': '948edca94a20df44499b1166346172be91bc03e382d7d8ee46299c3190f40f61',
-  'prose.css': '4636eeb77ecfdec9bae6fbe4513909f10bccf7cf14128888645705b5531d85ba',
+  'mctl.css': 'e201c84a1f4a85a4a4c4b7105e3c512aafe039a46966cdb2ed2188c4169b4faf',
+  'global.css': '016d528bd4d35710016457cdd8b1031af8854b727936330a2df68e0912553d35',
+  'prose.css': '4a5913e201b4c5d75a6e1754b52a4df1e69748a91cf9b1a9564a9a42668dbaed',
 };
 
 function sha256Hex(text) {
