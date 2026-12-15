@@ -320,7 +320,7 @@ test('T11c: mutant -- writing "version 0.5.0" back into mctl-design.en.md is rep
 // A private repository must never reach the published snapshot, even though
 // the collecting token can read it; archived handling is unchanged.
 test('selectCountedRepos excludes private repositories and archived ones, and sorts by full_name', () => {
-  const repo = (full_name: string, isPrivate: boolean, archived = false) => ({ full_name, private: isPrivate, archived, fork: false });
+  const repo = (full_name: string, isPrivate: boolean, archived = false) => ({ full_name, default_branch: 'main', private: isPrivate, archived, fork: false });
   const picked = selectCountedRepos([
     repo('mctlhq/zeta', false),
     repo('mctlhq/hidden-service', true),
@@ -335,7 +335,7 @@ test('selectCountedRepos excludes private repositories and archived ones, and so
 });
 
 test('selectCountedRepos refuses a listing entry whose private, archived or fork flag is not a boolean', () => {
-  const ok = { full_name: 'mctlhq/odd', private: false, archived: false, fork: false };
+  const ok = { full_name: 'mctlhq/odd', default_branch: 'main', private: false, archived: false, fork: false };
   for (const flag of ['private', 'archived', 'fork']) {
     assert.throws(() => selectCountedRepos([{ ...ok, [flag]: 'false' }]), new RegExp(flag));
     const missing: Record<string, unknown> = { ...ok };
@@ -343,4 +343,12 @@ test('selectCountedRepos refuses a listing entry whose private, archived or fork
     assert.throws(() => selectCountedRepos([missing]), new RegExp(flag));
   }
   assert.equal(selectCountedRepos([ok]).length, 1);
+});
+
+test('selectCountedRepos refuses a listing entry without a full_name or default_branch', () => {
+  const ok = { full_name: 'mctlhq/odd', default_branch: 'main', private: false, archived: false, fork: false };
+  for (const field of ['full_name', 'default_branch']) {
+    assert.throws(() => selectCountedRepos([{ ...ok, [field]: '' }]), new RegExp(field));
+    assert.throws(() => selectCountedRepos([{ ...ok, [field]: undefined }]), new RegExp(field));
+  }
 });

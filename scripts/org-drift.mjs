@@ -250,6 +250,9 @@ export async function listOrgRepos({ token, fetchImpl = fetch, retries, backoffM
       // These flags decide whether an uncarded repository is skipped or how
       // it is reported, so a value that is not a real boolean is a malformed
       // listing, not something to coerce.
+      if (typeof r?.name !== 'string' || r.name === '') {
+        throw new Error(`GET ${url} returned a malformed body: a repository has no name`);
+      }
       for (const flag of ['archived', 'private', 'fork']) {
         if (typeof r?.[flag] !== 'boolean') {
           throw new Error(`GET ${url} returned a malformed body: ${r?.name ?? '?'} has no boolean "${flag}"`);

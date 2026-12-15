@@ -290,6 +290,11 @@ async function collectRepoReleases(owner, name, applyForkFilter) {
  * throws instead of being counted or skipped on a guess. */
 export function selectCountedRepos(orgRepos) {
   const filtered = orgRepos.filter((r) => {
+    for (const field of ['full_name', 'default_branch']) {
+      if (typeof r[field] !== 'string' || r[field] === '') {
+        throw new Error(`repository listing entry has no "${field}": ${JSON.stringify(r.full_name ?? null)}`);
+      }
+    }
     for (const flag of ['private', 'archived', 'fork']) {
       if (typeof r[flag] !== 'boolean') {
         throw new Error(`${r.full_name}: repository listing has no boolean "${flag}" field`);

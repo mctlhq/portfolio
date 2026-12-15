@@ -178,6 +178,13 @@ test('listOrgRepos rejects when a later page fails, never returning page 1', asy
   }
 });
 
+test('listOrgRepos rejects a repository row without a non-empty name', async () => {
+  for (const bad of [repo(''), { ...repo('a'), name: undefined }, { ...repo('a'), name: 7 }]) {
+    const fetchImpl = (async () => res(200, [bad])) as any;
+    await assert.rejects(listOrgRepos({ token: 't', fetchImpl }), /no name/);
+  }
+});
+
 test('listOrgRepos rejects a repository whose archived, private or fork flag is not a boolean', async () => {
   for (const flag of ['archived', 'private', 'fork']) {
     const missing: Record<string, unknown> = repo('a');
