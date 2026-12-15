@@ -32,15 +32,16 @@ const TERMS: [string, RegExp][] = [
   ['ITM', /\bITM\b/],
 ];
 
-// label -> SHA-256 (hex) of the exact whole word that must not appear.
+// label -> SHA-256 (hex) of the lower-cased whole word that must not appear.
+// Matching is case-insensitive: every word is lower-cased before hashing.
 const HASHED_TERMS: [string, string][] = [
-  ['the current employer', '848a491ee10f0e4b5f1fb33e580fa68050b07df97c5945c61ccecde1cd4a967f'],
+  ['the current employer', 'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7'],
 ];
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 function leaks(text: string, hashed: [string, string][] = HASHED_TERMS): string[] {
-  const words = new Set((text.match(/\w+/g) ?? []).map(sha256));
+  const words = new Set((text.match(/\w+/g) ?? []).map((w) => sha256(w.toLowerCase())));
   return [
     ...hashed.filter(([, h]) => words.has(h)).map(([name]) => name),
     ...TERMS.filter(([, re]) => re.test(text)).map(([name]) => name),
@@ -49,10 +50,11 @@ function leaks(text: string, hashed: [string, string][] = HASHED_TERMS): string[
 
 test('leak matching is whole-word and needs no dist/', () => {
   assert.deepEqual(leaks('worked at Magnit.'), ['Magnit']);
-  const acme: [string, string][] = [['Acme', sha256('Acme')]];
+  const acme: [string, string][] = [['Acme', sha256('acme')]];
   assert.deepEqual(leaks('Acme Group', acme), ['Acme']);
   assert.deepEqual(leaks('Acmeist', acme), []);
-  assert.deepEqual(leaks('acme', acme), []);
+  assert.deepEqual(leaks('acme', acme), ['Acme']);
+  assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
   assert.equal(HASHED_TERMS.length, 1);
   assert.deepEqual(leaks('ITM \u2014 the IT company'), ['ITM']);
   assert.deepEqual(leaks('order of Magnitude'), []);
@@ -77,10 +79,11 @@ function hashedLeaksInJson(source: string, hashed: [string, string][] = HASHED_T
 }
 
 test('the JSON check reads decoded values, so an escaped letter does not hide a word', () => {
-  const acme: [string, string][] = [['Acme', sha256('Acme')]];
+  const acme: [string, string][] = [['Acme', sha256('acme')]];
   assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0041cme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"\\u0041cme": 1}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"rows": [{"employer": "Acme"}]}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0061cme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Acmeist"}', acme), []);
 });
 
