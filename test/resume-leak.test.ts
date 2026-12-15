@@ -157,19 +157,24 @@ test('the resume source does not name the current employer', () => {
 // letter again). Named references other than the basic ones are dropped:
 // most render as nothing or as punctuation, which fold() drops anyway.
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-function htmlText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]*>/g, '')
+function decodeRefs(text: string): string {
+  return text
     .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/&([a-z][a-z0-9]*);/gi, (_, n) => NAMED[n.toLowerCase()] ?? '');
+}
+// A tag ends at the first `>` outside a quoted attribute value.
+const TAG_RE = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+function htmlText(html: string): string {
+  return decodeRefs(html.replace(/<!--[\s\S]*?-->/g, '').replace(TAG_RE, ''));
 }
 
 // Every form a built file is checked in: the raw bytes, plus the displayed
 // text of an HTML page or the decoded strings of a JSON file.
 function viewsOf(file: string, raw: string): string[] {
-  if (file.endsWith('.html')) return [raw, htmlText(raw)];
+  // The decoded raw page keeps attribute values (title, aria-label, alt),
+  // which are exposed even though they are not body text.
+  if (file.endsWith('.html')) return [raw, decodeRefs(raw), htmlText(raw)];
   if (file.endsWith('.json')) return [raw, ...jsonStrings(JSON.parse(raw))];
   return [raw];
 }
@@ -181,6 +186,8 @@ test('a built HTML page is checked as displayed: markup and character references
   assert.ok(seen('<p>A<!-- x -->cme</p>').includes('Acme'));
   assert.ok(seen('<p>Ac&#109;e and A&#x63;me</p>').includes('Acme'));
   assert.ok(seen('<p>Ac&shy;me</p>').includes('Acme'));
+  assert.ok(seen('<p>Ac<span title="a>b">me</span></p>').includes('Acme'));
+  assert.ok(seen('<p aria-label="A&#99;me Group">x</p>').includes('Acme'));
   assert.deepEqual(seen('<p>Other Group</p>'), []);
   assert.ok(viewsOf('x.json', '{"a": "Ac\\u006de"}').flatMap((v) => leaks(v, acme)).includes('Acme'));
 });

@@ -291,7 +291,7 @@ async function collectRepoReleases(owner, name, applyForkFilter) {
 export function selectCountedRepos(orgRepos) {
   const filtered = orgRepos.filter((r) => {
     for (const field of ['full_name', 'default_branch']) {
-      if (typeof r[field] !== 'string' || r[field] === '') {
+      if (typeof r[field] !== 'string' || r[field].trim() === '') {
         throw new Error(`repository listing entry has no "${field}": ${JSON.stringify(r.full_name ?? null)}`);
       }
     }

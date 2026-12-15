@@ -179,7 +179,7 @@ test('listOrgRepos rejects when a later page fails, never returning page 1', asy
 });
 
 test('listOrgRepos rejects a repository row without a non-empty name', async () => {
-  for (const bad of [repo(''), { ...repo('a'), name: undefined }, { ...repo('a'), name: 7 }]) {
+  for (const bad of [repo(''), repo('  '), { ...repo('a'), name: undefined }, { ...repo('a'), name: 7 }]) {
     const fetchImpl = (async () => res(200, [bad])) as any;
     await assert.rejects(listOrgRepos({ token: 't', fetchImpl }), /no name/);
   }

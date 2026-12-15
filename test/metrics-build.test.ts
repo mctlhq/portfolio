@@ -349,6 +349,7 @@ test('selectCountedRepos refuses a listing entry without a full_name or default_
   const ok = { full_name: 'mctlhq/odd', default_branch: 'main', private: false, archived: false, fork: false };
   for (const field of ['full_name', 'default_branch']) {
     assert.throws(() => selectCountedRepos([{ ...ok, [field]: '' }]), new RegExp(field));
+    assert.throws(() => selectCountedRepos([{ ...ok, [field]: ' ' }]), new RegExp(field));
     assert.throws(() => selectCountedRepos([{ ...ok, [field]: undefined }]), new RegExp(field));
   }
 });
