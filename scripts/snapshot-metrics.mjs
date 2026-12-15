@@ -22,7 +22,10 @@
 //   failed metricProblems validation would make partial or invalid.
 //
 // GitHub collection needs only GH_TOKEN. Repositories counted: every
-// non-archived repository of the mctlhq org (INCLUDE_ARCHIVED below). For a
+// public, non-archived repository of the mctlhq org (selectCountedRepos()
+// below). A private repository is never counted: the token may see it, but
+// the snapshot is published on the public site, which must not name it or
+// fold its numbers into the totals. For a
 // fork, only commits authored by the owner's GitHub identities are counted,
 // so the upstream history the fork inherited (possibly tens of thousands of
 // commits) is excluded; OWNER_IDENTITIES documents which logins that means
@@ -70,7 +73,7 @@ const INCLUDE_ARCHIVED = false;
 const OWNER_IDENTITIES = ['mashkovd', 'mashkoffdmitry'];
 
 const GITHUB_METHOD =
-  'gh api: repos of org mctlhq; commits and releases per repository via the REST API';
+  'gh api: public repos of org mctlhq; commits and releases per repository via the REST API';
 const MCTL_METHOD =
   'count of platform-gitops/services/*/*/values.yaml (the set mctl_list_services reads) and of platform-gitops/agents-state/*/proposals directories in mctlhq/mctl-gitops';
 
@@ -278,15 +281,28 @@ async function collectRepoReleases(owner, name, applyForkFilter) {
   return count;
 }
 
-/** Lists the repositories counted by this snapshot: every non-archived
- * (per INCLUDE_ARCHIVED) repository of the mctlhq org, sorted by full_name
- * for stable downstream iteration. */
-async function listCountedRepos() {
-  const orgRepos = await ghFetchAllPages(`${GITHUB_API}/orgs/${ORG}/repos?per_page=100&type=all`);
-  const filtered = orgRepos.filter((r) => INCLUDE_ARCHIVED || !r.archived);
-
+/** Pure half of listCountedRepos(): picks the repositories this snapshot
+ * counts out of the org's repository listing and sorts them by full_name for
+ * stable downstream iteration. A private repository is excluded whatever the
+ * token can read (the file is published); an archived one is excluded unless
+ * INCLUDE_ARCHIVED. A repository whose `private` flag is not a boolean is a
+ * malformed listing, not a public repository, so it throws instead of being
+ * counted. */
+export function selectCountedRepos(orgRepos) {
+  const filtered = orgRepos.filter((r) => {
+    if (typeof r.private !== 'boolean') {
+      throw new Error(`${r.full_name}: repository listing has no boolean "private" field`);
+    }
+    return !r.private && (INCLUDE_ARCHIVED || !r.archived);
+  });
   filtered.sort((a, b) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0));
   return filtered;
+}
+
+/** Lists the repositories counted by this snapshot (selectCountedRepos). */
+async function listCountedRepos() {
+  const orgRepos = await ghFetchAllPages(`${GITHUB_API}/orgs/${ORG}/repos?per_page=100&type=all`);
+  return selectCountedRepos(orgRepos);
 }
 
 /** Collects the whole GitHub half of the snapshot: the counted repository

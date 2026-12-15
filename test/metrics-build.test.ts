@@ -5,12 +5,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildMetrics, countServiceValuesFiles } from '../scripts/snapshot-metrics.mjs';
+import { buildMetrics, countServiceValuesFiles, selectCountedRepos } from '../scripts/snapshot-metrics.mjs';
 import { metricProblems } from '../src/lib/metrics.ts';
 import { scanForTypedNumbers, RULES } from '../scripts/check-no-metrics.mjs';
 
 const GITHUB_METHOD =
-  'gh api: repos of org mctlhq; commits and releases per repository via the REST API';
+  'gh api: public repos of org mctlhq; commits and releases per repository via the REST API';
 const MCTL_METHOD =
   'count of platform-gitops/services/*/*/values.yaml (the set mctl_list_services reads) and of platform-gitops/agents-state/*/proposals directories in mctlhq/mctl-gitops';
 
@@ -315,4 +315,25 @@ test('T11c: mutant -- writing "version 0.5.0" back into mctl-design.en.md is rep
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+// A private repository must never reach the published snapshot, even though
+// the collecting token can read it; archived handling is unchanged.
+test('selectCountedRepos excludes private repositories and archived ones, and sorts by full_name', () => {
+  const repo = (full_name: string, isPrivate: boolean, archived = false) => ({ full_name, private: isPrivate, archived });
+  const picked = selectCountedRepos([
+    repo('mctlhq/zeta', false),
+    repo('mctlhq/hidden-service', true),
+    repo('mctlhq/hidden-archived', true, true),
+    repo('mctlhq/old-public', false, true),
+    repo('mctlhq/alpha', false),
+  ]);
+  assert.deepEqual(
+    picked.map((r: { full_name: string }) => r.full_name),
+    ['mctlhq/alpha', 'mctlhq/zeta'],
+  );
+});
+
+test('selectCountedRepos refuses a listing entry without a boolean private flag', () => {
+  assert.throws(() => selectCountedRepos([{ full_name: 'mctlhq/odd', archived: false }]), /private/);
 });
