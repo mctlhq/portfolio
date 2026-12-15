@@ -33,22 +33,41 @@ const TERMS: [string, RegExp][] = [
 ];
 
 // [label, length, SHA-256 (hex)] of a lower-cased word that must not appear
-// anywhere, not even inside a longer token: every run of letters and digits
-// is lower-cased and each window of `length` characters in it is hashed, so
-// case, underscores (Name_Group) and glued words (NameGroup) all match.
+// anywhere. The text is folded first (fold() below): compatibility forms and
+// accents are decomposed, common Cyrillic and Greek look-alikes map to their
+// Latin letter, and everything that is not a letter or digit is dropped --
+// spaces, punctuation, underscores and invisible characters alike. Each
+// window of `length` characters of what remains is hashed, so case,
+// separators, glued words and zero-width characters do not hide the word.
 const HASHED_TERMS: [string, number, string][] = [
   ['the current employer', 8, 'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7'],
 ];
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+const LOOKALIKES: Record<string, string> = {
+  а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x',
+  і: 'i', ї: 'i', ј: 'j', ѕ: 's', ԁ: 'd', ӏ: 'l',
+  α: 'a', β: 'b', ε: 'e', ι: 'i', κ: 'k', ν: 'v', ο: 'o', ρ: 'p', τ: 't', υ: 'u', χ: 'x',
+};
+
+function fold(text: string): string {
+  const decomposed = text.normalize('NFKD').toLowerCase();
+  let out = '';
+  for (const ch of decomposed) {
+    const mapped = LOOKALIKES[ch] ?? ch;
+    if (/[\p{L}\p{N}]/u.test(mapped)) out += mapped;
+  }
+  return out;
+}
+
 function hashedHits(text: string, hashed: [string, number, string][]): string[] {
-  const runs = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const folded = fold(text);
   return hashed
-    .filter(([, len, h]) => runs.some((run) => {
-      for (let i = 0; i + len <= run.length; i += 1) if (sha256(run.slice(i, i + len)) === h) return true;
+    .filter(([, len, h]) => {
+      for (let i = 0; i + len <= folded.length; i += 1) if (sha256(folded.slice(i, i + len)) === h) return true;
       return false;
-    }))
+    })
     .map(([name]) => name);
 }
 
@@ -59,14 +78,20 @@ function leaks(text: string, hashed: [string, number, string][] = HASHED_TERMS):
   ];
 }
 
-test('leak matching needs no dist/: whole-word for TERMS, any position for hashed terms', () => {
+test('leak matching needs no dist/: whole-word for TERMS, folded text at any position for hashed terms', () => {
   assert.deepEqual(leaks('worked at Magnit.'), ['Magnit']);
   const acme: [string, number, string][] = [['Acme', 4, sha256('acme')]];
   assert.deepEqual(leaks('Acme Group', acme), ['Acme']);
   assert.deepEqual(leaks('Acmeist', acme), ['Acme']);
   assert.deepEqual(leaks('Acme_Group', acme), ['Acme']);
   assert.deepEqual(leaks('theACMEgroup', acme), ['Acme']);
-  assert.deepEqual(leaks('Ac me', acme), []);
+  assert.deepEqual(leaks('Ac me', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac\u200bme', acme), ['Acme']);
+  assert.deepEqual(leaks('A-c.m_e', acme), ['Acme']);
+  assert.deepEqual(leaks('\u0410\u0441m\u0435', acme), ['Acme']);
+  assert.deepEqual(leaks('\uff21\uff43\uff4d\uff45', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac\u0301me', acme), ['Acme']);
+  assert.deepEqual(leaks('Acne', acme), []);
   assert.deepEqual(leaks('acme', acme), ['Acme']);
   assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
   assert.equal(HASHED_TERMS.length, 1);
@@ -99,6 +124,7 @@ test('the JSON check reads decoded values, so an escaped letter does not hide a 
   assert.deepEqual(hashedLeaksInJson('{"rows": [{"employer": "Acme"}]}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0061cme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Acme_Group"}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u200bme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Other Group"}', acme), []);
 });
 
