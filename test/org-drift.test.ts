@@ -178,6 +178,13 @@ test('listOrgRepos rejects when a later page fails, never returning page 1', asy
   }
 });
 
+test('listOrgRepos rejects a repository whose private flag is not a boolean', async () => {
+  for (const bad of [{ name: 'a', archived: false, fork: false }, repo('a', { private: 'false' })]) {
+    const fetchImpl = (async () => res(200, [bad])) as any;
+    await assert.rejects(listOrgRepos({ token: 't', fetchImpl }), /private/);
+  }
+});
+
 test('listBootstrapFiles keeps .yaml files and rejects on a failed directory', async () => {
   const ok = (async () => res(200, [{ type: 'file', name: 'a.yaml' }, { type: 'dir', name: 'b.yaml' }, { type: 'file', name: 'c.md' }])) as any;
   assert.deepEqual(await listBootstrapFiles({ token: 't', fetchImpl: ok }), ['a', 'a', 'a']);
