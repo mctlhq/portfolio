@@ -152,14 +152,47 @@ test('the resume source does not name the current employer', () => {
   assert.deepEqual(hashedLeaksInJson(source), []);
 });
 
+// What a browser shows of an HTML page: tags removed (so markup inside a
+// word does not split it) and character references decoded (so &#98; is a
+// letter again). Named references other than the basic ones are dropped:
+// most render as nothing or as punctuation, which fold() drops anyway.
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function htmlText(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z][a-z0-9]*);/gi, (_, n) => NAMED[n.toLowerCase()] ?? '');
+}
+
+// Every form a built file is checked in: the raw bytes, plus the displayed
+// text of an HTML page or the decoded strings of a JSON file.
+function viewsOf(file: string, raw: string): string[] {
+  if (file.endsWith('.html')) return [raw, htmlText(raw)];
+  if (file.endsWith('.json')) return [raw, ...jsonStrings(JSON.parse(raw))];
+  return [raw];
+}
+
+test('a built HTML page is checked as displayed: markup and character references do not split a word', () => {
+  const acme: [string, number, string][] = [['Acme', 4, sha256('acme')]];
+  const seen = (html: string) => viewsOf('x.html', html).flatMap((v) => leaks(v, acme));
+  assert.ok(seen('<p>Ac<span>me</span> Group</p>').includes('Acme'));
+  assert.ok(seen('<p>A<!-- x -->cme</p>').includes('Acme'));
+  assert.ok(seen('<p>Ac&#109;e and A&#x63;me</p>').includes('Acme'));
+  assert.ok(seen('<p>Ac&shy;me</p>').includes('Acme'));
+  assert.deepEqual(seen('<p>Other Group</p>'), []);
+  assert.ok(viewsOf('x.json', '{"a": "Ac\\u006de"}').flatMap((v) => leaks(v, acme)).includes('Acme'));
+});
+
 test('no employer name appears in any HTML page, the MCP catalog or llms.txt', { skip }, () => {
   const others = ['mcp-catalog.json', 'llms.txt'].map((f) => path.join(DIST, f));
   for (const f of others) assert.ok(existsSync(f), `${path.relative(ROOT, f)} is missing`);
   const files = [...htmlFiles(DIST), ...others];
   assert.ok(files.length > 2);
   for (const file of files) {
-    const text = readFileSync(file, 'utf8');
-    for (const name of leaks(text)) {
+    const raw = readFileSync(file, 'utf8');
+    for (const name of new Set(viewsOf(file, raw).flatMap((v) => leaks(v)))) {
       assert.fail(`${path.relative(ROOT, file)} names ${name}`);
     }
   }
