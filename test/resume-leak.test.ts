@@ -35,10 +35,11 @@ const TERMS: [string, RegExp][] = [
 // [label, length, SHA-256 (hex)] of a lower-cased word that must not appear
 // anywhere. The text is folded first (fold() below): compatibility forms and
 // accents are decomposed, common Cyrillic and Greek look-alikes map to their
-// Latin letter, and everything that is not a letter or digit is dropped --
-// spaces, punctuation, underscores and invisible characters alike. Each
-// window of `length` characters of what remains is hashed, so case,
-// separators, glued words and zero-width characters do not hide the word.
+// Latin letter, and everything that is then not an ASCII letter or digit is
+// dropped -- spaces, punctuation, underscores, invisible characters and
+// fillers alike (the guarded word is ASCII, so nothing else can be part of
+// it). Each window of `length` characters of what remains is hashed, so
+// case, separators, glued words and zero-width characters do not hide it.
 const HASHED_TERMS: [string, number, string][] = [
   ['the current employer', 8, 'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7'],
 ];
@@ -56,7 +57,7 @@ function fold(text: string): string {
   let out = '';
   for (const ch of decomposed) {
     const mapped = LOOKALIKES[ch] ?? ch;
-    if (/[\p{L}\p{N}]/u.test(mapped)) out += mapped;
+    if (/^[a-z0-9]$/.test(mapped)) out += mapped;
   }
   return out;
 }
@@ -91,6 +92,9 @@ test('leak matching needs no dist/: whole-word for TERMS, folded text at any pos
   assert.deepEqual(leaks('\u0410\u0441m\u0435', acme), ['Acme']);
   assert.deepEqual(leaks('\uff21\uff43\uff4d\uff45', acme), ['Acme']);
   assert.deepEqual(leaks('Ac\u0301me', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac\u3164me', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac\u1160me', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac\u4e00\u0627me', acme), ['Acme']);
   assert.deepEqual(leaks('Acne', acme), []);
   assert.deepEqual(leaks('acme', acme), ['Acme']);
   assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
@@ -125,6 +129,7 @@ test('the JSON check reads decoded values, so an escaped letter does not hide a 
   assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0061cme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Acme_Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u200bme Group"}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u3164me Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Other Group"}', acme), []);
 });
 
