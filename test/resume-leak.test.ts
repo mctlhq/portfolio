@@ -62,8 +62,13 @@ function fold(text: string): string {
   return out;
 }
 
-// Bidirectional overrides (U+202E and friends) can display a reversed
-// string the right way round, so the folded text is searched backwards too.
+// Bidirectional controls (U+202E and friends) reorder what is displayed, so
+// a word can be stored in any order and still render. Folding cannot undo
+// that, so any such character is a finding in its own right; the reversed
+// search below is kept as a second net for a fully reversed word.
+const BIDI = 'a bidirectional control character';
+const BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+
 function hashedHits(text: string, hashed: [string, number, string][]): string[] {
   const folded = fold(text);
   const reversed = [...folded].reverse().join('');
@@ -71,7 +76,10 @@ function hashedHits(text: string, hashed: [string, number, string][]): string[] 
     for (let i = 0; i + len <= s.length; i += 1) if (sha256(s.slice(i, i + len)) === h) return true;
     return false;
   };
-  return hashed.filter(([, len, h]) => found(folded, len, h) || found(reversed, len, h)).map(([name]) => name);
+  return [
+    ...(BIDI_RE.test(text) ? [BIDI] : []),
+    ...hashed.filter(([, len, h]) => found(folded, len, h) || found(reversed, len, h)).map(([name]) => name),
+  ];
 }
 
 function leaks(text: string, hashed: [string, number, string][] = HASHED_TERMS): string[] {
@@ -97,7 +105,9 @@ test('leak matching needs no dist/: whole-word for TERMS, folded text at any pos
   assert.deepEqual(leaks('Ac\u3164me', acme), ['Acme']);
   assert.deepEqual(leaks('Ac\u1160me', acme), ['Acme']);
   assert.deepEqual(leaks('Ac\u4e00\u0627me', acme), ['Acme']);
-  assert.deepEqual(leaks('\u202eemcA\u202c Group', acme), ['Acme']);
+  assert.deepEqual(leaks('\u202eemcA\u202c Group', acme), [BIDI, 'Acme']);
+  assert.deepEqual(leaks('Ac\u202eem\u202c Group', acme), [BIDI]);
+  assert.deepEqual(leaks('Acme \u2067x\u2069', []), [BIDI]);
   assert.deepEqual(leaks('Acne', acme), []);
   assert.deepEqual(leaks('acme', acme), ['Acme']);
   assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
@@ -120,7 +130,7 @@ function jsonStrings(value: unknown): string[] {
 }
 
 function hashedLeaksInJson(source: string, hashed: [string, number, string][] = HASHED_TERMS): string[] {
-  const labels = new Set(hashed.map(([label]) => label));
+  const labels = new Set([BIDI, ...hashed.map(([label]) => label)]);
   return jsonStrings(JSON.parse(source)).flatMap((s) => leaks(s, hashed).filter((n) => labels.has(n)));
 }
 
@@ -133,6 +143,7 @@ test('the JSON check reads decoded values, so an escaped letter does not hide a 
   assert.deepEqual(hashedLeaksInJson('{"employer": "Acme_Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u200bme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u3164me Group"}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Ac\\u202eem\\u202c Group"}', acme), [BIDI]);
   assert.deepEqual(hashedLeaksInJson('{"employer": "Other Group"}', acme), []);
 });
 
