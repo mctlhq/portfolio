@@ -4,7 +4,7 @@
 //
 // The current employer is not named anywhere in this repository, the PDF
 // included (src/data/resume.json describes it neutrally). This test still
-// guards against it coming back, by the SHA-256 of the whole word, so the
+// guards against it coming back, by the SHA-256 of the lower-cased word, so the
 // guard itself does not spell it out.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -32,27 +32,41 @@ const TERMS: [string, RegExp][] = [
   ['ITM', /\bITM\b/],
 ];
 
-// label -> SHA-256 (hex) of the lower-cased whole word that must not appear.
-// Matching is case-insensitive: every word is lower-cased before hashing.
-const HASHED_TERMS: [string, string][] = [
-  ['the current employer', 'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7'],
+// [label, length, SHA-256 (hex)] of a lower-cased word that must not appear
+// anywhere, not even inside a longer token: every run of letters and digits
+// is lower-cased and each window of `length` characters in it is hashed, so
+// case, underscores (Name_Group) and glued words (NameGroup) all match.
+const HASHED_TERMS: [string, number, string][] = [
+  ['the current employer', 8, 'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7'],
 ];
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
-function leaks(text: string, hashed: [string, string][] = HASHED_TERMS): string[] {
-  const words = new Set((text.match(/\w+/g) ?? []).map((w) => sha256(w.toLowerCase())));
+function hashedHits(text: string, hashed: [string, number, string][]): string[] {
+  const runs = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return hashed
+    .filter(([, len, h]) => runs.some((run) => {
+      for (let i = 0; i + len <= run.length; i += 1) if (sha256(run.slice(i, i + len)) === h) return true;
+      return false;
+    }))
+    .map(([name]) => name);
+}
+
+function leaks(text: string, hashed: [string, number, string][] = HASHED_TERMS): string[] {
   return [
-    ...hashed.filter(([, h]) => words.has(h)).map(([name]) => name),
+    ...hashedHits(text, hashed),
     ...TERMS.filter(([, re]) => re.test(text)).map(([name]) => name),
   ];
 }
 
-test('leak matching is whole-word and needs no dist/', () => {
+test('leak matching needs no dist/: whole-word for TERMS, any position for hashed terms', () => {
   assert.deepEqual(leaks('worked at Magnit.'), ['Magnit']);
-  const acme: [string, string][] = [['Acme', sha256('acme')]];
+  const acme: [string, number, string][] = [['Acme', 4, sha256('acme')]];
   assert.deepEqual(leaks('Acme Group', acme), ['Acme']);
-  assert.deepEqual(leaks('Acmeist', acme), []);
+  assert.deepEqual(leaks('Acmeist', acme), ['Acme']);
+  assert.deepEqual(leaks('Acme_Group', acme), ['Acme']);
+  assert.deepEqual(leaks('theACMEgroup', acme), ['Acme']);
+  assert.deepEqual(leaks('Ac me', acme), []);
   assert.deepEqual(leaks('acme', acme), ['Acme']);
   assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
   assert.equal(HASHED_TERMS.length, 1);
@@ -73,18 +87,19 @@ function jsonStrings(value: unknown): string[] {
   return [];
 }
 
-function hashedLeaksInJson(source: string, hashed: [string, string][] = HASHED_TERMS): string[] {
+function hashedLeaksInJson(source: string, hashed: [string, number, string][] = HASHED_TERMS): string[] {
   const labels = new Set(hashed.map(([label]) => label));
   return jsonStrings(JSON.parse(source)).flatMap((s) => leaks(s, hashed).filter((n) => labels.has(n)));
 }
 
 test('the JSON check reads decoded values, so an escaped letter does not hide a word', () => {
-  const acme: [string, string][] = [['Acme', sha256('acme')]];
+  const acme: [string, number, string][] = [['Acme', 4, sha256('acme')]];
   assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0041cme Group"}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"\\u0041cme": 1}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"rows": [{"employer": "Acme"}]}', acme), ['Acme']);
   assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0061cme Group"}', acme), ['Acme']);
-  assert.deepEqual(hashedLeaksInJson('{"employer": "Acmeist"}', acme), []);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Acme_Group"}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Other Group"}', acme), []);
 });
 
 test('the resume source does not name the current employer', () => {
