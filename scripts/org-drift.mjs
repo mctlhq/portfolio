@@ -27,20 +27,18 @@ const PROJECTS_DIR = path.join(ROOT, 'src/content/projects');
 
 export const ORG = 'mctlhq';
 export const SITE_REPO = 'mctlhq/portfolio';
+// Private repositories never need a public /work/ card, so computeDrift skips
+// every uncarded private repository on the API's own `private` flag rather
+// than naming each one here. This list is for public repositories only.
 export const IGNORED_REPOS = [
   '.github',
   'portfolio',
-  'mctl-rules', // private, internal rules
   'mctl-web', // the mctl.ai landing page; the site already links mctl.ai
   'mctl-docs', // the docs.mctl.ai sources; already linked from the mctl-api card
   'mctl-claude-remote', // internal operator tooling, not a product
   'mctl-alice', // personal smart-home integration, not built through DevLoop
-  'projects-mcp', // private customer-facing service
-  'newton-mcp-gateway', // client work
   'mctl-pairdesk', // P2P exchange board; kept off the public portfolio by owner decision
   'bridge-step0-sandbox', // throwaway sandbox, no real code
-  'mctl-support', // private
-  'pfeifenpatenschaft-backend', // private client work
 ];
 export const BOOTSTRAP_DIRS = [
   'platform-gitops/bootstrap/templates/core-infra',
@@ -84,7 +82,7 @@ export function computeDrift({ orgRepos, cards, evidence, evidenceResults, boots
       if (name !== null) carded.add(name);
     }
     for (const repo of [...orgRepos].sort((a, b) => a.name.localeCompare(b.name))) {
-      if (repo.archived || carded.has(repo.name) || IGNORED_REPOS.includes(repo.name)) continue;
+      if (repo.archived || repo.private || carded.has(repo.name) || IGNORED_REPOS.includes(repo.name)) continue;
       drift.uncardedRepos.push({ name: repo.name, private: Boolean(repo.private), fork: Boolean(repo.fork) });
     }
     for (const card of [...cards].sort((a, b) => a.slug.localeCompare(b.slug))) {
@@ -249,7 +247,18 @@ export async function listOrgRepos({ token, fetchImpl = fetch, retries, backoffM
       throw new Error(`GET ${url} returned ${res.status === 200 ? 'a malformed body' : `HTTP ${res.status}`}`);
     }
     for (const r of res.json) {
-      repos.push({ name: r.name, archived: Boolean(r.archived), private: Boolean(r.private), fork: Boolean(r.fork) });
+      // These flags decide whether an uncarded repository is skipped or how
+      // it is reported, so a value that is not a real boolean is a malformed
+      // listing, not something to coerce.
+      if (typeof r?.name !== 'string' || r.name.trim() === '') {
+        throw new Error(`GET ${url} returned a malformed body: a repository has no name`);
+      }
+      for (const flag of ['archived', 'private', 'fork']) {
+        if (typeof r?.[flag] !== 'boolean') {
+          throw new Error(`GET ${url} returned a malformed body: ${r?.name ?? '?'} has no boolean "${flag}"`);
+        }
+      }
+      repos.push({ name: r.name, archived: r.archived, private: r.private, fork: r.fork });
     }
     url = nextLink(res.headers);
   }

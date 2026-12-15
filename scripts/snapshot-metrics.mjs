@@ -22,11 +22,14 @@
 //   failed metricProblems validation would make partial or invalid.
 //
 // GitHub collection needs only GH_TOKEN. Repositories counted: every
-// non-archived repository of the mctlhq org (INCLUDE_ARCHIVED below). For
-// mctlhq/mctl-openclaw -- a fork -- only commits authored by the owner's
-// GitHub identities are counted, so the upstream history the fork inherited
-// (tens of thousands of commits) is excluded; OWNER_IDENTITIES documents
-// which logins that means and why.
+// public, non-archived repository of the mctlhq org (selectCountedRepos()
+// below). A private repository is never counted: the token may see it, but
+// the snapshot is published on the public site, which must not name it or
+// fold its numbers into the totals. For a
+// fork, only commits authored by the owner's GitHub identities are counted,
+// so the upstream history the fork inherited (possibly tens of thousands of
+// commits) is excluded; OWNER_IDENTITIES documents which logins that means
+// and why.
 //
 // mctl collection needs only GH_TOKEN too. devloop_proposals is a directory
 // count over mctlhq/mctl-gitops via the contents API. services counts
@@ -59,20 +62,18 @@ const INCLUDE_ARCHIVED = false;
 // The owner's GitHub identities, used to filter every counted mctlhq-org
 // fork's commit history down to commits the owner actually authored
 // (excluding the history each fork inherited from upstream -- the general
-// "excluding the upstream history of forks" acceptance criterion, of which
-// mctl-openclaw is the illustrating example named in requirements.md).
-// Determined empirically while implementing this script: at implementation
-// time the mctlhq org carries two forks, mctl-openclaw and
-// awesome-mcp-servers. Querying the GitHub API showed both repositories'
-// own commits are authored under the login "mashkovd" (147 and 1
-// respectively, against upstream totals of 40000+ and 4586), while
-// "mashkoffdmitry" has authored zero commits on either. Both logins are
+// "excluding the upstream history of forks" acceptance criterion in
+// requirements.md). Determined empirically while implementing this script:
+// querying the GitHub API showed the org forks' own commits are authored
+// under the login "mashkovd", while "mashkoffdmitry" had authored none on
+// them. The forks have since left the org; the filter stays for any
+// future fork. Both logins are
 // kept here because the owner commits under either identity depending on
 // the repository; adding a third identity later is a one-line change.
 const OWNER_IDENTITIES = ['mashkovd', 'mashkoffdmitry'];
 
 const GITHUB_METHOD =
-  'gh api: repos of org mctlhq; commits and releases per repository via the REST API';
+  'gh api: public repos of org mctlhq; commits and releases per repository via the REST API';
 const MCTL_METHOD =
   'count of platform-gitops/services/*/*/values.yaml (the set mctl_list_services reads) and of platform-gitops/agents-state/*/proposals directories in mctlhq/mctl-gitops';
 
@@ -280,15 +281,35 @@ async function collectRepoReleases(owner, name, applyForkFilter) {
   return count;
 }
 
-/** Lists the repositories counted by this snapshot: every non-archived
- * (per INCLUDE_ARCHIVED) repository of the mctlhq org, sorted by full_name
- * for stable downstream iteration. */
-async function listCountedRepos() {
-  const orgRepos = await ghFetchAllPages(`${GITHUB_API}/orgs/${ORG}/repos?per_page=100&type=all`);
-  const filtered = orgRepos.filter((r) => INCLUDE_ARCHIVED || !r.archived);
-
+/** Pure half of listCountedRepos(): picks the repositories this snapshot
+ * counts out of the org's repository listing and sorts them by full_name for
+ * stable downstream iteration. A private repository is excluded whatever the
+ * token can read (the file is published); an archived one is excluded unless
+ * INCLUDE_ARCHIVED. A repository whose `private`, `archived` or `fork` flag
+ * is not a boolean is a malformed listing, not a public repository, so it
+ * throws instead of being counted or skipped on a guess. */
+export function selectCountedRepos(orgRepos) {
+  const filtered = orgRepos.filter((r) => {
+    for (const field of ['full_name', 'default_branch']) {
+      if (typeof r[field] !== 'string' || r[field].trim() === '') {
+        throw new Error(`repository listing entry has no "${field}": ${JSON.stringify(r.full_name ?? null)}`);
+      }
+    }
+    for (const flag of ['private', 'archived', 'fork']) {
+      if (typeof r[flag] !== 'boolean') {
+        throw new Error(`${r.full_name}: repository listing has no boolean "${flag}" field`);
+      }
+    }
+    return !r.private && (INCLUDE_ARCHIVED || !r.archived);
+  });
   filtered.sort((a, b) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0));
   return filtered;
+}
+
+/** Lists the repositories counted by this snapshot (selectCountedRepos). */
+async function listCountedRepos() {
+  const orgRepos = await ghFetchAllPages(`${GITHUB_API}/orgs/${ORG}/repos?per_page=100&type=all`);
+  return selectCountedRepos(orgRepos);
 }
 
 /** Collects the whole GitHub half of the snapshot: the counted repository
