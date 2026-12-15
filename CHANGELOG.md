@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.77](https://github.com/mctlhq/portfolio/compare/0.1.76...0.1.77) (2026-12-15)
+
+
+### Features
+
+* **agents:** issue-294-q40-drift-cleanup-minio-is-gone-ignore-l ([2e61c4e](https://github.com/mctlhq/portfolio/commit/2e61c4e3569e8cc433c246ebe861fc7a04dff71a))
+
+
+### Bug Fixes
+
+* **drift:** reject a repository listing without a boolean private flag ([40caff3](https://github.com/mctlhq/portfolio/commit/40caff3ca88a23f7c608e716007736babf2bac46))
+* **home:** describe the 2021 role in neutral terms ([b7c8e84](https://github.com/mctlhq/portfolio/commit/b7c8e84d19f91ae3db9333e9b97cba221ee26cf0))
+* **journal:** close cycle 293 ([4702de5](https://github.com/mctlhq/portfolio/commit/4702de5c23bcd131fb355d51a89e6766802143c2))
+* **journal:** close cycle 293 ([5d23ef2](https://github.com/mctlhq/portfolio/commit/5d23ef20e20e51a1bfcfabb383bc85b7ac9e2bd9))
+* **metrics:** count public repositories only ([22d0147](https://github.com/mctlhq/portfolio/commit/22d0147bbbabd724343105ceae4d9200b2a0435e))
+* reject non-boolean archived and fork flags in repo listings ([bfce581](https://github.com/mctlhq/portfolio/commit/bfce5811d78823505da45e0a60ea5171777b7c30))
+* reject repo listing rows without a name ([854672b](https://github.com/mctlhq/portfolio/commit/854672b8d1ff8d87a9335aec4d2d2bd814a05144))
+
 ## [0.1.76](https://github.com/mctlhq/portfolio/compare/0.1.75...0.1.76) (2026-12-10)
 
 
