@@ -62,14 +62,16 @@ function fold(text: string): string {
   return out;
 }
 
+// Bidirectional overrides (U+202E and friends) can display a reversed
+// string the right way round, so the folded text is searched backwards too.
 function hashedHits(text: string, hashed: [string, number, string][]): string[] {
   const folded = fold(text);
-  return hashed
-    .filter(([, len, h]) => {
-      for (let i = 0; i + len <= folded.length; i += 1) if (sha256(folded.slice(i, i + len)) === h) return true;
-      return false;
-    })
-    .map(([name]) => name);
+  const reversed = [...folded].reverse().join('');
+  const found = (s: string, len: number, h: string) => {
+    for (let i = 0; i + len <= s.length; i += 1) if (sha256(s.slice(i, i + len)) === h) return true;
+    return false;
+  };
+  return hashed.filter(([, len, h]) => found(folded, len, h) || found(reversed, len, h)).map(([name]) => name);
 }
 
 function leaks(text: string, hashed: [string, number, string][] = HASHED_TERMS): string[] {
@@ -95,6 +97,7 @@ test('leak matching needs no dist/: whole-word for TERMS, folded text at any pos
   assert.deepEqual(leaks('Ac\u3164me', acme), ['Acme']);
   assert.deepEqual(leaks('Ac\u1160me', acme), ['Acme']);
   assert.deepEqual(leaks('Ac\u4e00\u0627me', acme), ['Acme']);
+  assert.deepEqual(leaks('\u202eemcA\u202c Group', acme), ['Acme']);
   assert.deepEqual(leaks('Acne', acme), []);
   assert.deepEqual(leaks('acme', acme), ['Acme']);
   assert.deepEqual(leaks('ACME corp', acme), ['Acme']);
