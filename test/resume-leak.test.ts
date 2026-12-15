@@ -60,9 +60,33 @@ test('leak matching is whole-word and needs no dist/', () => {
   assert.deepEqual(leaks('ITMX'), []);
 });
 
+// Every string in a parsed JSON value, keys included, after JSON decoding,
+// so an escape such as \u0041 cannot hide a word from the check.
+function jsonStrings(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(jsonStrings);
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value).flatMap(([k, v]) => [k, ...jsonStrings(v)]);
+  }
+  return [];
+}
+
+function hashedLeaksInJson(source: string, hashed: [string, string][] = HASHED_TERMS): string[] {
+  const labels = new Set(hashed.map(([label]) => label));
+  return jsonStrings(JSON.parse(source)).flatMap((s) => leaks(s, hashed).filter((n) => labels.has(n)));
+}
+
+test('the JSON check reads decoded values, so an escaped letter does not hide a word', () => {
+  const acme: [string, string][] = [['Acme', sha256('Acme')]];
+  assert.deepEqual(hashedLeaksInJson('{"employer": "\\u0041cme Group"}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"\\u0041cme": 1}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"rows": [{"employer": "Acme"}]}', acme), ['Acme']);
+  assert.deepEqual(hashedLeaksInJson('{"employer": "Acmeist"}', acme), []);
+});
+
 test('the resume source does not name the current employer', () => {
-  const text = readFileSync(path.join(ROOT, 'src/data/resume.json'), 'utf8');
-  assert.deepEqual(leaks(text).filter((n) => HASHED_TERMS.some(([label]) => label === n)), []);
+  const source = readFileSync(path.join(ROOT, 'src/data/resume.json'), 'utf8');
+  assert.deepEqual(hashedLeaksInJson(source), []);
 });
 
 test('no employer name appears in any HTML page, the MCP catalog or llms.txt', { skip }, () => {
