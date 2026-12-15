@@ -285,13 +285,15 @@ async function collectRepoReleases(owner, name, applyForkFilter) {
  * counts out of the org's repository listing and sorts them by full_name for
  * stable downstream iteration. A private repository is excluded whatever the
  * token can read (the file is published); an archived one is excluded unless
- * INCLUDE_ARCHIVED. A repository whose `private` flag is not a boolean is a
- * malformed listing, not a public repository, so it throws instead of being
- * counted. */
+ * INCLUDE_ARCHIVED. A repository whose `private`, `archived` or `fork` flag
+ * is not a boolean is a malformed listing, not a public repository, so it
+ * throws instead of being counted or skipped on a guess. */
 export function selectCountedRepos(orgRepos) {
   const filtered = orgRepos.filter((r) => {
-    if (typeof r.private !== 'boolean') {
-      throw new Error(`${r.full_name}: repository listing has no boolean "private" field`);
+    for (const flag of ['private', 'archived', 'fork']) {
+      if (typeof r[flag] !== 'boolean') {
+        throw new Error(`${r.full_name}: repository listing has no boolean "${flag}" field`);
+      }
     }
     return !r.private && (INCLUDE_ARCHIVED || !r.archived);
   });

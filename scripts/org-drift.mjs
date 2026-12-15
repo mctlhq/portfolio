@@ -247,12 +247,15 @@ export async function listOrgRepos({ token, fetchImpl = fetch, retries, backoffM
       throw new Error(`GET ${url} returned ${res.status === 200 ? 'a malformed body' : `HTTP ${res.status}`}`);
     }
     for (const r of res.json) {
-      // `private` decides whether an uncarded repository is skipped, so a
-      // value that is not a real boolean is a malformed listing, not a guess.
-      if (typeof r?.private !== 'boolean') {
-        throw new Error(`GET ${url} returned a malformed body: ${r?.name ?? '?'} has no boolean "private"`);
+      // These flags decide whether an uncarded repository is skipped or how
+      // it is reported, so a value that is not a real boolean is a malformed
+      // listing, not something to coerce.
+      for (const flag of ['archived', 'private', 'fork']) {
+        if (typeof r?.[flag] !== 'boolean') {
+          throw new Error(`GET ${url} returned a malformed body: ${r?.name ?? '?'} has no boolean "${flag}"`);
+        }
       }
-      repos.push({ name: r.name, archived: Boolean(r.archived), private: r.private, fork: Boolean(r.fork) });
+      repos.push({ name: r.name, archived: r.archived, private: r.private, fork: r.fork });
     }
     url = nextLink(res.headers);
   }

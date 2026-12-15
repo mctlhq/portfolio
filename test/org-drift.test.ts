@@ -178,10 +178,14 @@ test('listOrgRepos rejects when a later page fails, never returning page 1', asy
   }
 });
 
-test('listOrgRepos rejects a repository whose private flag is not a boolean', async () => {
-  for (const bad of [{ name: 'a', archived: false, fork: false }, repo('a', { private: 'false' })]) {
-    const fetchImpl = (async () => res(200, [bad])) as any;
-    await assert.rejects(listOrgRepos({ token: 't', fetchImpl }), /private/);
+test('listOrgRepos rejects a repository whose archived, private or fork flag is not a boolean', async () => {
+  for (const flag of ['archived', 'private', 'fork']) {
+    const missing: Record<string, unknown> = repo('a');
+    delete missing[flag];
+    for (const bad of [missing, repo('a', { [flag]: 'false' })]) {
+      const fetchImpl = (async () => res(200, [bad])) as any;
+      await assert.rejects(listOrgRepos({ token: 't', fetchImpl }), new RegExp(flag));
+    }
   }
 });
 
