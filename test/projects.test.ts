@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -229,8 +230,7 @@ test('mctl-gitops carries no links: line', () => {
 // twenty-four repositories, and the issue's own out-of-scope list keeps the
 // per-repo keys for the removed projects there deliberately. Every other
 // file under src/ and test/ must carry no word-bounded occurrence of a
-// removed slug. The fifth one joined later: a product outside mctl, never
-// built through DevLoop. The word boundary matters because one removed slug
+// removed slug. The word boundary matters because one removed slug
 // is a proper prefix of a remaining one (with an "s" appended), so a plain
 // substring search would false-positive on every surviving file that names
 // it. The slugs below are assembled from parts rather than written as
@@ -240,10 +240,16 @@ test('mctl-gitops carries no links: line', () => {
 const REMOVED_SLUGS = [
   ['mctl', 'agent'].join('-'),
   ['mctl', 'pairdesk'].join('-'),
-  ['pfeifenpatenschaft', 'backend'].join('-'),
   ['mctl', 'openclaw'].join('-'),
-  ['pelican', 'libertex', 'social'].join('-'),
 ];
+// Two more removed slugs are not spelled out at all, not even in parts: the
+// walk below forbids every whole word that hashes (lower-cased, SHA-256) to
+// an entry here, which covers each slug through the distinctive word in it.
+const REMOVED_WORD_SHA256 = [
+  'ad287387ceb3f8d64a9536071dde549c5d3572ac892781d3461f9119c35a74d7',
+  '674990b2b83877fcea4d04116a5e373e16b99a06f2dfe1b77cacda294b6d35d9',
+];
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const METRICS_JSON_REL = 'src/data/metrics.json';
 const SCAN_DIRS = ['src', 'test'];
 
@@ -279,6 +285,10 @@ test('no word-bounded occurrence of a removed slug remains under src/ or test/, 
       if (re.test(source)) {
         problems.push(`${rel}: contains a word-bounded occurrence of "${slug}"`);
       }
+    }
+    const words = new Set((source.toLowerCase().match(/\w+/g) ?? []).map(sha256));
+    for (const h of REMOVED_WORD_SHA256) {
+      if (words.has(h)) problems.push(`${rel}: contains a removed word (sha256 ${h.slice(0, 12)})`);
     }
   }
 

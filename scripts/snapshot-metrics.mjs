@@ -22,11 +22,11 @@
 //   failed metricProblems validation would make partial or invalid.
 //
 // GitHub collection needs only GH_TOKEN. Repositories counted: every
-// non-archived repository of the mctlhq org (INCLUDE_ARCHIVED below). For
-// mctlhq/mctl-openclaw -- a fork -- only commits authored by the owner's
-// GitHub identities are counted, so the upstream history the fork inherited
-// (tens of thousands of commits) is excluded; OWNER_IDENTITIES documents
-// which logins that means and why.
+// non-archived repository of the mctlhq org (INCLUDE_ARCHIVED below). For a
+// fork, only commits authored by the owner's GitHub identities are counted,
+// so the upstream history the fork inherited (possibly tens of thousands of
+// commits) is excluded; OWNER_IDENTITIES documents which logins that means
+// and why.
 //
 // mctl collection needs only GH_TOKEN too. devloop_proposals is a directory
 // count over mctlhq/mctl-gitops via the contents API. services counts
@@ -59,14 +59,12 @@ const INCLUDE_ARCHIVED = false;
 // The owner's GitHub identities, used to filter every counted mctlhq-org
 // fork's commit history down to commits the owner actually authored
 // (excluding the history each fork inherited from upstream -- the general
-// "excluding the upstream history of forks" acceptance criterion, of which
-// mctl-openclaw is the illustrating example named in requirements.md).
-// Determined empirically while implementing this script: at implementation
-// time the mctlhq org carries two forks, mctl-openclaw and
-// awesome-mcp-servers. Querying the GitHub API showed both repositories'
-// own commits are authored under the login "mashkovd" (147 and 1
-// respectively, against upstream totals of 40000+ and 4586), while
-// "mashkoffdmitry" has authored zero commits on either. Both logins are
+// "excluding the upstream history of forks" acceptance criterion in
+// requirements.md). Determined empirically while implementing this script:
+// querying the GitHub API showed the org forks' own commits are authored
+// under the login "mashkovd", while "mashkoffdmitry" had authored none on
+// them. The forks have since left the org; the filter stays for any
+// future fork. Both logins are
 // kept here because the owner commits under either identity depending on
 // the repository; adding a third identity later is a one-line change.
 const OWNER_IDENTITIES = ['mashkovd', 'mashkoffdmitry'];

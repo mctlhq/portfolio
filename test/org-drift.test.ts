@@ -82,8 +82,20 @@ test('converged fixture has no drift', () => {
 
 test('an uncarded repository is reported once, with its flags', () => {
   const f = converged();
-  f.orgRepos.push(repo('gamma', { private: true, fork: true }));
-  assert.deepEqual(computeDrift(f), { ...EMPTY, uncardedRepos: [{ name: 'gamma', private: true, fork: true }] });
+  f.orgRepos.push(repo('gamma', { fork: true }));
+  assert.deepEqual(computeDrift(f), { ...EMPTY, uncardedRepos: [{ name: 'gamma', private: false, fork: true }] });
+});
+
+test('an uncarded private repository is not drift: a public site never cards it', () => {
+  const f = converged();
+  f.orgRepos.push(repo('gamma', { private: true }), repo('delta', { private: true, fork: true }));
+  assert.deepEqual(computeDrift(f), EMPTY);
+});
+
+test('a carded private repository is still checked for staleness', () => {
+  const f = converged();
+  f.orgRepos[0] = repo('alpha', { private: true, archived: true });
+  assert.deepEqual(computeDrift(f), { ...EMPTY, staleCards: [{ slug: 'alpha', name: 'alpha', reason: 'archived' }] });
 });
 
 test('an archived carded repository is reported once', () => {
@@ -299,16 +311,17 @@ test('syncDriftIssue throws when a write fails', async () => {
 // Assembled from parts: test/projects.test.ts forbids contiguous removed slugs under test/.
 const S_AGENT = ['mctl', 'agent'].join('-');
 const S_PAIRDESK = ['mctl', 'pairdesk'].join('-');
-const S_BACKEND = ['pfeifenpatenschaft', 'backend'].join('-');
 const S_OPENCLAW = ['mctl', 'openclaw'].join('-');
-const SECTION_C = ['mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK, 'bridge-step0-sandbox', 'mctl-rules', 'mctl-support', S_BACKEND];
+const SECTION_C = ['mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', S_PAIRDESK, 'bridge-step0-sandbox'];
 
-// Snapshot of `gh repo list mctlhq` as observed on 2026-12-10.
+// Snapshot of `gh repo list mctlhq` as observed on 2026-12-10, with the
+// private repositories outside the site renamed to neutral placeholders and
+// one public repository since retired from the org left out.
 const LIVE_ORG_2026_12_10 = [
   repo('portfolio'),
   repo('mctl-gitops'),
   repo('mctl-telegram'),
-  repo('projects-mcp', { private: true }),
+  repo('private-a', { private: true }),
   repo('mctl-api'),
   repo('mctl-academy'),
   repo('mctl-agents'),
@@ -318,18 +331,17 @@ const LIVE_ORG_2026_12_10 = [
   repo('mctl-claude-remote'),
   repo('.github'),
   repo('mctl-getmatch'),
-  repo('newton-mcp-gateway'),
   repo('seerrsense'),
-  repo('mctl-support', { private: true }),
+  repo('private-b', { private: true }),
   repo('mctl-loyalty'),
   repo(S_AGENT),
-  repo(S_BACKEND, { private: true }),
+  repo('private-c', { private: true, archived: true }),
   repo(S_PAIRDESK),
   repo('mctl-design'),
   repo('mctl-docs'),
   repo('mctl-glovo'),
   repo('mctl-coolify-mcp'),
-  repo('mctl-rules', { private: true }),
+  repo('private-d', { private: true }),
   repo('bridge-step0-sandbox'),
   repo(S_OPENCLAW, { fork: true, archived: true }),
   repo('mctl-mcp', { archived: true }),
@@ -361,7 +373,7 @@ const liveFixture = (ev: any = evidence, bootstrap: string[] = LIVE_BOOTSTRAP_20
 });
 
 test('IGNORED_REPOS is the specified list', () => {
-  assert.deepEqual(IGNORED_REPOS, ['.github', 'portfolio', 'mctl-rules', 'mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', 'projects-mcp', 'newton-mcp-gateway', S_PAIRDESK, 'bridge-step0-sandbox', 'mctl-support', S_BACKEND]);
+  assert.deepEqual(IGNORED_REPOS, ['.github', 'portfolio', 'mctl-web', 'mctl-docs', 'mctl-claude-remote', 'mctl-alice', S_PAIRDESK, 'bridge-step0-sandbox']);
 });
 
 test('over the 2026-12-10 organisation and bootstrap listing the only drift is the four repositories awaiting their cards', () => {
@@ -369,6 +381,12 @@ test('over the 2026-12-10 organisation and bootstrap listing the only drift is t
     ...EMPTY,
     uncardedRepos: [S_AGENT, 'mctl-coolify-mcp', 'mctl-getmatch', 'mctl-glovo'].map((name) => ({ name, private: false, fork: false })),
   });
+});
+
+test('over the 2026-12-10 listing a private repository made public would be reported as uncarded', () => {
+  const f = liveFixture();
+  f.orgRepos = f.orgRepos.map((r: any) => (r.name === 'private-a' ? { ...r, private: false } : r));
+  assert.ok(computeDrift(f).uncardedRepos.some((r: any) => r.name === 'private-a'));
 });
 
 test('the four repositories awaiting cards are not ignored', () => {

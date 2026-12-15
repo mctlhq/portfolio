@@ -4,9 +4,9 @@
     "github": {
       "collected_at": "2026-12-06T10:01:28.401Z",
       "method": "gh api: repos of org mctlhq; commits and releases per repository via the REST API",
-      "repos": 26,
-      "commits": 31608,
-      "releases": 1602,
+      "repos": 25,
+      "commits": 31546,
+      "releases": 1598,
       "per_repo": {
         "mctlhq/.github": {
           "commits": 730,
@@ -133,12 +133,6 @@
           "releases": 93,
           "first_commit_at": "2026-02-15T22:56:28Z",
           "last_commit_at": "2026-12-06T08:59:00Z"
-        },
-        "mctlhq/newton-mcp-gateway": {
-          "commits": 62,
-          "releases": 4,
-          "first_commit_at": "2026-09-28T06:32:18Z",
-          "last_commit_at": "2026-11-06T10:19:51Z"
         },
         "mctlhq/pfeifenpatenschaft-backend": {
           "commits": 107,
