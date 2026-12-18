@@ -110,7 +110,7 @@ a higher number, unless the owner says otherwise for that issue.
   Russian name reads a page that was translated rather than written, and the
   name is the one string on the site where that matters most.
 - Zero third-party browser requests in production. Design tokens
-  (`@mctlhq/css` 0.5.0) and fonts (Onest, Instrument Serif, JetBrains Mono —
+  (`@mctlhq/css` 0.23.0) and fonts (Onest, Instrument Serif, JetBrains Mono —
   all SIL OFL) are vendored at build time with their licences.
 - No analytics, no cookies. The decision gets its own ADR in the cycle that
   wires up metrics provenance; until that lands there is no number to cite.
