@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.78](https://github.com/mctlhq/portfolio/compare/0.1.77...0.1.78) (2026-12-24)
+
+
+### Features
+
+* **agents:** issue-317-q42-the-site-joins-the-mctl-visual-famil ([84cd5e6](https://github.com/mctlhq/portfolio/commit/84cd5e613f8b1865a0577b32b325dabf7b85c530))
+* **agents:** issue-317-q42-the-site-joins-the-mctl-visual-famil ([8f249f0](https://github.com/mctlhq/portfolio/commit/8f249f0441786663ca31390b6a50f6c2df3bad78))
+
+
+### Bug Fixes
+
+* **agents:** address P1/P2 codex findings on issue-317-q42-the-site-joins-the-mctl-visual-famil ([6a6809a](https://github.com/mctlhq/portfolio/commit/6a6809abff5d02f97b4a6f9cfaadb1dffa8e2f64))
+* **ui:** keep the current-page underline and harden two checks ([e8b8618](https://github.com/mctlhq/portfolio/commit/e8b861857b1a3664aba36527255adc29de25afe0))
+* **ui:** match the approved mockup and close the review findings ([4fd47f8](https://github.com/mctlhq/portfolio/commit/4fd47f8c3f83132e1d143a7e772f9d5b57fbef5f))
+
+
+### Documentation
+
+* say which colour rules check-contrast pins ([9c5e576](https://github.com/mctlhq/portfolio/commit/9c5e576a28909286aabdc3329fd7471a4666a03b))
+
 ## [0.1.77](https://github.com/mctlhq/portfolio/compare/0.1.76...0.1.77) (2026-12-15)
 
 
