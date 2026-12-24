@@ -135,7 +135,8 @@ export function parseSiteTokens(siteCssText) {
 
 const MEASURED_TOKENS = new Set(PAIRS.flatMap(({ fg, bg }) => [fg, bg]));
 
-// Every colour the stylesheet paints, in source order. Text colours resolve to
+// Every text, background and fill colour the stylesheet paints, in source order
+// (borders and strokes are not covered). Text colours resolve to
 // tokens PAIRS measures on every surface, and backgrounds to those surfaces;
 // `.cta-primary` alone paints accent-fg over accent. The list is compared
 // whole, so a new, changed, repeated or reordered rule fails until its pairs
