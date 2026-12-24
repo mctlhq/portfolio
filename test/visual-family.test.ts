@@ -27,7 +27,7 @@ function isMissing(p: string): boolean {
     throw error;
   }
 }
-const skip = !process.env.REQUIRE_DIST && isMissing(path.join(DIST, 'index.html')) ? 'dist/ is absent: run npm run build first' : false;
+const skip = !process.env.REQUIRE_DIST && isMissing(DIST) ? 'dist/ is absent: run npm run build first' : false;
 
 function block(selector: string): string {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -133,14 +133,14 @@ test('T7: dist/ has only mcp-app/host.js', { skip }, () => {
   const walk = (d: string) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
+      assert.ok(e.isDirectory() || e.isFile(), `${path.relative(DIST, p)} must be a regular file or directory`);
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith('.js')) js.push(path.relative(DIST, p));
     }
   };
   walk(DIST);
   assert.deepEqual(js, ['mcp-app/host.js']);
-  const host = statSync(path.join(DIST, 'mcp-app/host.js')); // follows links, throws on a dangling one
-  assert.ok(host.isFile() && host.size > 0, 'mcp-app/host.js must be a non-empty file');
+  assert.ok(statSync(path.join(DIST, 'mcp-app/host.js')).size > 0, 'mcp-app/host.js must be a non-empty file');
 });
 
 test('T1: built pages carry no terracotta literal', { skip }, () => {

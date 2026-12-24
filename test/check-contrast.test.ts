@@ -62,6 +62,7 @@ test('short hex is read, and a token that is not one plain hex declaration is a 
     swap(`${declaration} --surface-fg:;`),
     swap(`--surface-fg: #111 !important; ${declaration}`),
     swap('--surface-fg: rgb(17 17 17);'),
+    swap(`${declaration} body { margin: 0; } --surface-fg: #111316;`),
     swap('--surface-fg: var(--surface-bg);'),
     `${siteCssText}\n:root:not([data-theme='light']) { --surface-fg: #111 }\n`,
   ];

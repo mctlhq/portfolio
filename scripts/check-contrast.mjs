@@ -117,6 +117,8 @@ export function parseSiteTokens(siteCssText) {
     const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const blocks = sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'));
     const body = [...blocks].map((m) => m[1]).join(';');
+    // A nested rule ends the match early, so nothing in that theme is measured.
+    if (body.includes('{')) continue;
     // This script does not model the cascade: a token counts only when it is
     // declared exactly once per theme, as a plain hex colour. A duplicate, an
     // empty value, `!important` or any other syntax leaves it unresolved, and
