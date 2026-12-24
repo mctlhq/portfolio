@@ -18,82 +18,75 @@ import {
   contentLinkProblems,
   contentLinkReport,
   parseContentLinkColours,
-  resolveMctlCssPath,
+  parseSiteTokens,
 } from '../scripts/check-contrast.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const siteCssText = readFileSync(path.join(ROOT, 'src/styles/site.css'), 'utf8');
-const mctlCssText = readFileSync(await resolveMctlCssPath(), 'utf8');
-
-function parseTokens(css: string): Map<string, string> {
-  const tokens = new Map<string, string>();
-  const re = /--(mctl-[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(css))) {
-    tokens.set(m[1], m[2]);
-  }
-  return tokens;
-}
-
-const tokens = parseTokens(mctlCssText);
 
 test('contentLinkProblems is empty for the committed src/styles/site.css', () => {
-  assert.deepEqual(contentLinkProblems({ siteCssText, tokens }), []);
+  assert.deepEqual(contentLinkProblems({ siteCssText }), []);
 });
 
 // -- C1: report lines, previously computed and discarded --------------------
 
-test('contentLinkReport yields thirteen lines, each matching the report shape, and includes the figures docs/accessibility-checklist.md quotes', () => {
-  const report = contentLinkReport({ siteCssText, tokens });
-  assert.equal(report.length, 13);
+test('contentLinkReport yields nine lines (three states, two surfaces in dark and light, one in print)', () => {
+  const report = contentLinkReport({ siteCssText });
+  assert.equal(report.length, 3 * 2 + 3 * 2 + 3);
   for (const line of report) {
     assert.match(line, /\[(dark|light|print)\] .* = \d+\.\d\d:1 \(min 4\.5:1, text\)/);
   }
-  const joined = report.join('\n');
-  assert.match(joined, /4\.81:1/);
-  assert.match(joined, /5\.62:1/);
 });
 
-test('parseContentLinkColours resolves the committed normal/visited/hover/print colours', () => {
+test('parseSiteTokens reads the overrides site.css declares, not the vendored tokens', () => {
+  const t = parseSiteTokens(siteCssText);
+  assert.equal(t.get('dark:accent'), '#f6f5f2');
+  assert.equal(t.get('light:accent'), '#191a1c');
+  assert.equal(t.get('dark:surface-bg'), '#111316');
+  assert.equal(t.get('light:surface-bg'), '#faf9f6');
+  assert.equal(t.get('print:accent'), '#191a1c');
+});
+
+test('changing an override in site.css changes what the script measures', () => {
+  const mutated = siteCssText.replace('--surface-fg: #f6f5f2;', '--surface-fg: #222428;');
+  assert.notEqual(mutated, siteCssText);
+  assert.ok(contentLinkProblems({ siteCssText: mutated }).length > 0);
+});
+
+test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {
   const parsed = parseContentLinkColours(siteCssText);
-  assert.deepEqual(parsed.normal, { kind: 'var', name: '--accent' });
-  assert.deepEqual(parsed.visited, { kind: 'var', name: '--accent' });
-  assert.deepEqual(parsed.hover, { kind: 'var', name: '--accent-highlight' });
-  assert.deepEqual(parsed.print, { kind: 'hex', value: '#b83d28' });
+  assert.deepEqual(parsed.normal, { kind: 'var', name: '--surface-fg' });
+  assert.deepEqual(parsed.visited, { kind: 'var', name: '--surface-fg' });
+  assert.deepEqual(parsed.hover, { kind: 'var', name: '--surface-fg' });
 });
 
 test('reverting the content-link colour to #0000EE reports a problem', () => {
-  const mutated = siteCssText.replace('main a {\n  color: var(--accent);\n}', 'main a {\n  color: #0000EE;\n}');
+  const mutated = siteCssText.replace(/main a \{\n  color: var\(--surface-fg\);/, 'main a {\n  color: #0000EE;');
   assert.notEqual(mutated, siteCssText, 'mutation did not apply -- selector text drifted from the fixture');
-  const problems = contentLinkProblems({ siteCssText: mutated, tokens });
+  const problems = contentLinkProblems({ siteCssText: mutated });
   assert.ok(problems.length > 0);
 });
 
 test('reverting the :visited colour to #551A8B reports a problem', () => {
   const mutated = siteCssText.replace(
-    'main a:visited:not(:hover) {\n  color: var(--accent);\n}',
+    'main a:visited:not(:hover) {\n  color: var(--surface-fg);\n}',
     'main a:visited:not(:hover) {\n  color: #551A8B;\n}',
   );
   assert.notEqual(mutated, siteCssText, 'mutation did not apply -- selector text drifted from the fixture');
-  const problems = contentLinkProblems({ siteCssText: mutated, tokens });
+  const problems = contentLinkProblems({ siteCssText: mutated });
   assert.ok(problems.length > 0);
 });
 
 test('deleting the `main a` rule outright reports a problem', () => {
-  const mutated = siteCssText.replace('main a {\n  color: var(--accent);\n}\n', '');
+  const mutated = siteCssText.replace(/main a \{\n  color: var\(--surface-fg\);\n[^}]*\}\n/, '');
   assert.notEqual(mutated, siteCssText, 'mutation did not apply -- selector text drifted from the fixture');
-  const problems = contentLinkProblems({ siteCssText: mutated, tokens });
+  const problems = contentLinkProblems({ siteCssText: mutated });
   assert.ok(problems.length > 0);
 });
 
-test('deleting the print --accent override reports the 3.64:1 failure', () => {
-  const mutated = siteCssText.replace(
-    /\n\s*\/\* --accent resolves to the dark-theme #e25a3c here[\s\S]*?\n\s*--accent: #b83d28;\n/,
-    '\n',
-  );
-  assert.notEqual(mutated, siteCssText, 'mutation did not apply -- print override comment text drifted from the fixture');
-  assert.equal(parseContentLinkColours(mutated).print, null);
-  const problems = contentLinkProblems({ siteCssText: mutated, tokens });
-  assert.ok(problems.length > 0);
-  assert.ok(problems.some((p) => p.includes('3.64')), `expected a problem mentioning 3.64:1, got: ${problems.join('\n')}`);
+test('deleting the print override block reports problems', () => {
+  const mutated = siteCssText.replace(/\n\s*\/\* :root:root:root[\s\S]*?:root:root:root \{[\s\S]*?\n  \}\n/, '\n');
+  assert.notEqual(mutated, siteCssText, 'mutation did not apply -- print block text drifted from the fixture');
+  const problems = contentLinkProblems({ siteCssText: mutated });
+  assert.ok(problems.some((p) => p.includes('print')), `expected a print problem, got: ${problems.join('\n')}`);
 });

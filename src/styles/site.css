@@ -38,6 +38,38 @@
 }
 :root {
   --font-display: 'Onest', 'Onest Fallback', system-ui, -apple-system, sans-serif;
+  /* Headings only (h1-h3, hero name, header name, stat values). Body text,
+   * navigation, buttons and links stay on --font-display. Space Grotesk
+   * ships no Cyrillic, so Russian headings fall to Onest. */
+  --font-heading: 'Space Grotesk', Onest, system-ui, sans-serif;
+}
+
+/* MCTL visual family (ADR-0011): ink palette over the vendored 0.5.0 tokens.
+ * :not([data-theme='light']) and [data-theme='light'] are both (0,2,0), so
+ * these beat the vendored (0,1,0) blocks wherever they sit in the cascade. */
+:root:not([data-theme='light']) {
+  --surface-bg: #111316;
+  --surface-elevated: #25292e;
+  --surface-card: #1a1d21;
+  --surface-line: #35393e;
+  --surface-fg: #f6f5f2;
+  --surface-fg-muted: #b8bcc3;
+  --accent: #f6f5f2;
+  --accent-highlight: #f6f5f2;
+  --accent-fg: #111316;
+  --focus-ring: #f6f5f2;
+}
+:root[data-theme='light'] {
+  --surface-bg: #faf9f6;
+  --surface-elevated: #efeee9;
+  --surface-card: #ffffff;
+  --surface-line: #dfdfda;
+  --surface-fg: #191a1c;
+  --surface-fg-muted: #555962;
+  --accent: #191a1c;
+  --accent-highlight: #191a1c;
+  --accent-fg: #faf9f6;
+  --focus-ring: #191a1c;
 }
 
 /* Language toggle. */
@@ -60,29 +92,35 @@
  * authors data-theme="dark" so this is inert here but keeps the scale live. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --surface-bg: var(--mctl-surface-light-bg);
-    --surface-fg: var(--mctl-surface-light-fg);
-    --surface-fg-muted: var(--mctl-surface-light-fg-muted);
-    --surface-line: var(--mctl-surface-light-line);
+    --surface-bg: #faf9f6;
+    --surface-elevated: #efeee9;
+    --surface-card: #ffffff;
+    --surface-line: #dfdfda;
+    --surface-fg: #191a1c;
+    --surface-fg-muted: #555962;
+    --accent: #191a1c;
+    --accent-highlight: #191a1c;
+    --accent-fg: #faf9f6;
+    --focus-ring: #191a1c;
   }
 }
 
 /* Layout. */
 :root {
-  --content-max: 768px;
-  /* 768px / 9.6 = 80px -- the largest size at which the longer hero string
-   * ("Дмитрий Машков") stays on one line inside --content-max; see the
-   * 2026-09-12 journal entry. */
-  --hero-name-cap: calc(var(--content-max) / 9.6);
+  --content-width: min(1160px, 89vw);
 }
 body {
-  padding-inline: var(--mctl-space-4);
+  padding-inline: 0;
 }
-.site-header,
 .site-footer,
 main {
-  max-width: var(--content-max);
+  width: var(--content-width);
   margin-inline: auto;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
 }
 code,
 pre,
@@ -103,7 +141,25 @@ pre,
   justify-content: space-between;
   gap: var(--mctl-space-4);
   padding-block: var(--mctl-space-2);
+  /* The bar's content sits on --content-width while the border below spans
+   * the full viewport. */
+  padding-inline: calc((100% - var(--content-width)) / 2);
   border-bottom: 1px solid var(--surface-line);
+}
+.site-name {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: 1.15rem;
+}
+/* Below 930px the links drop to a second row; they are never hidden. */
+@media (max-width: 930px) {
+  .site-header {
+    row-gap: var(--mctl-space-2);
+  }
+  .site-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 .site-nav {
   display: flex;
@@ -245,17 +301,20 @@ pre,
 /* Hero (home page). */
 .eyebrow {
   display: block;
-  font-family: var(--font-display);
-  font-size: var(--mctl-typography-font-size-sm);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
   color: var(--surface-fg-muted);
   margin-block-end: var(--mctl-space-2);
 }
 .hero-name {
-  font-family: var(--font-display);
-  font-weight: var(--mctl-typography-font-weight-bold);
-  font-size: min(var(--mctl-typography-font-size-hero), var(--hero-name-cap));
-  line-height: var(--mctl-typography-line-height-hero);
-  letter-spacing: var(--mctl-typography-letter-spacing-hero);
+  font-family: var(--font-heading);
+  font-weight: 300;
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -0.06em;
   margin-block: var(--mctl-space-6) var(--mctl-space-4);
 }
 .thesis {
@@ -286,7 +345,7 @@ pre,
   gap: var(--mctl-space-1);
 }
 .stat-value {
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: clamp(28px, 8vw, 40px);
   font-variant-numeric: tabular-nums;
   line-height: var(--mctl-typography-line-height-tight);
@@ -315,8 +374,9 @@ pre,
   align-items: center;
   min-block-size: 44px;
   padding-inline: var(--mctl-space-4);
-  border-radius: var(--mctl-radius-md);
+  border-radius: 6px;
   border: 1px solid var(--surface-line);
+  font-weight: 600;
   color: var(--surface-fg);
   text-decoration: none;
 }
@@ -351,6 +411,7 @@ pre,
 .block > summary h2 {
   display: inline;
   font: inherit;
+  font-family: var(--font-heading);
   margin: 0;
 }
 .block ul {
@@ -402,8 +463,9 @@ pre,
 #about h2,
 #capabilities h2,
 #contact h2 {
-  font-family: var(--font-display);
-  font-size: var(--mctl-typography-font-size-lg);
+  font-family: var(--font-heading);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
   line-height: var(--mctl-typography-line-height-tight);
   margin-block-end: var(--mctl-space-3);
 }
@@ -415,7 +477,7 @@ pre,
   margin-block-end: var(--mctl-space-3);
 }
 .capability-list h3 {
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--mctl-typography-font-size-lede);
   line-height: var(--mctl-typography-line-height-tight);
   margin-block: var(--mctl-space-4) var(--mctl-space-1);
@@ -429,6 +491,28 @@ pre,
   line-height: var(--mctl-typography-line-height-body);
   color: var(--surface-fg-muted);
   margin: 0;
+}
+@media (min-width: 860px) {
+  #about,
+  #capabilities,
+  #contact {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    column-gap: var(--mctl-space-6);
+  }
+  #about > h2,
+  #capabilities > h2,
+  #contact > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    align-self: start;
+    margin-block-start: 0;
+  }
+  #about > :not(h2),
+  #capabilities > :not(h2),
+  #contact > :not(h2) {
+    grid-column: 2;
+  }
 }
 .contact-list {
   list-style: none;
@@ -466,7 +550,7 @@ pre,
   border-top: 1px solid var(--surface-line);
 }
 .project-name {
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--mctl-typography-font-size-lg);
   line-height: var(--mctl-typography-line-height-tight);
   margin-block-end: var(--mctl-space-2);
@@ -511,13 +595,16 @@ pre,
  * same colour so #551A8B never renders. --accent-highlight on :hover measures
  * 8.53:1 and 8.19:1 dark, 6.30:1 and 6.70:1 light. */
 main a {
-  color: var(--accent);
+  color: var(--surface-fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
 }
 main a:visited:not(:hover) {
-  color: var(--accent);
+  color: var(--surface-fg);
 }
 main a:hover {
-  color: var(--accent-highlight);
+  color: var(--surface-fg);
+  text-decoration-thickness: 2px;
 }
 
 /* Pins. main a:hover (0,1,2) outranks .cta (0,1,0) only on the element count,
@@ -870,14 +957,16 @@ table.cycles td:nth-child(9) {
  * Closed <details> bodies are forced visible so the printed page carries
  * the same content as the screen. */
 @media print {
-  :root {
-    --surface-bg: #fff;
-    --surface-fg: #111;
-    --surface-fg-muted: #444;
-    --surface-line: #bbb;
-    /* --accent resolves to the dark-theme #e25a3c here, 3.64:1 on the forced
-     * white background. The light-theme value measures 5.62:1. */
-    --accent: #b83d28;
+  /* :root:root:root (0,3,0) outranks the (0,2,0) theme blocks above. */
+  :root:root:root {
+    --surface-bg: #ffffff;
+    --surface-fg: #111111;
+    --surface-fg-muted: #444444;
+    --surface-line: #bbbbbb;
+    --accent: #191a1c;
+    --accent-highlight: #191a1c;
+    --accent-fg: #ffffff;
+    --focus-ring: #191a1c;
   }
   .site-header,
   .toggle-group,

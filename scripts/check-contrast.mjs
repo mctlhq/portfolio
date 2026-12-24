@@ -1,25 +1,12 @@
 #!/usr/bin/env node
-// Mechanical proxy for WCAG 2.2 contrast (issue #10, P8; extended by issue
-// #55, Q2'): reads the vendored raw hex tokens from
-// public/assets/mctl/mctl.css, resolves the foreground/background pairs
-// src/styles/site.css actually uses -- surface-fg, surface-fg-muted and
-// accent over surface-bg and surface-elevated, and accent-fg over accent --
-// for both data-theme values, computes the WCAG 2.x relative-luminance
-// contrast ratio for each pair, and fails the build if any text pair is
-// under 4.5:1 or the focus-ring pair (accent, which site.css's
-// --focus-ring resolves to, over a surface) is under 3:1.
-//
-// Issue #55 (Q2') additionally checks the content-link colours declared by
-// `main a`, `main a:visited:not(:hover)` and `main a:hover` in
-// src/styles/site.css -- the class-less <a> inside <main> -- against
-// surface-bg and surface-elevated in both themes at the 4.5:1 text minimum,
-// plus the print override (or, absent one, the dark --accent that the
-// browser would actually resolve) against a forced white background.
-//
-// Runs without a browser: a number the build can check, not an opinion. A
-// pair the design system ships that genuinely fails is not a script bug --
-// see the "exemptions" list below, which names the pair explicitly rather
-// than lowering a threshold.
+// Mechanical proxy for WCAG 2.2 contrast: reads the colour overrides
+// src/styles/site.css itself declares (dark, light and print blocks; ADR-0011),
+// checks surface-fg, surface-fg-muted and accent over the surfaces, accent-fg
+// over accent and the focus ring at 4.5:1 for text and 3:1 for the ring, and
+// the content-link colours (`main a`, its :visited and :hover) in all three.
+// Runs without a browser. A pair that genuinely fails is not a script bug --
+// see the "exemptions" list below, which names the pair rather than lowering
+// a threshold.
 
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -48,38 +35,16 @@ export async function resolveMctlCssPath() {
 const TEXT_MIN_RATIO = 4.5;
 const FOCUS_RING_MIN_RATIO = 3;
 
-// Semantic token -> raw --mctl-* token name, per theme, mirroring the
-// semantic layer in public/assets/mctl/mctl.css itself (the default accent
-// there is terracotta, which is also the only accent this site ever sets --
-// Base.astro never writes data-accent).
-const SEMANTIC_TOKENS = {
-  dark: {
-    'surface-bg': 'mctl-surface-dark-bg',
-    'surface-elevated': 'mctl-surface-dark-elevated',
-    'surface-fg': 'mctl-surface-dark-fg',
-    'surface-fg-muted': 'mctl-surface-dark-fg-muted',
-    'surface-card': 'mctl-surface-dark-card',
-    accent: 'mctl-accent-terracotta-dark-primary',
-    'accent-fg': 'mctl-accent-terracotta-dark-fg',
-  },
-  light: {
-    'surface-bg': 'mctl-surface-light-bg',
-    'surface-elevated': 'mctl-surface-light-elevated',
-    'surface-fg': 'mctl-surface-light-fg',
-    'surface-fg-muted': 'mctl-surface-light-fg-muted',
-    'surface-card': 'mctl-surface-light-card',
-    accent: 'mctl-accent-terracotta-light-primary',
-    'accent-fg': 'mctl-accent-terracotta-light-fg',
-  },
-};
-
-// Extends the semantic map above with --accent-highlight, purely for
-// resolving the content-link :hover colour below. A separate object, not a
-// mutation of SEMANTIC_TOKENS: the existing PAIRS loop never needs
-// accent-highlight, and SEMANTIC_TOKENS stays exactly what it was.
-const CONTENT_LINK_SEMANTIC_TOKENS = {
-  dark: { ...SEMANTIC_TOKENS.dark, 'accent-highlight': 'mctl-accent-terracotta-dark-highlight' },
-  light: { ...SEMANTIC_TOKENS.light, 'accent-highlight': 'mctl-accent-terracotta-light-highlight' },
+// Colours come from the overrides src/styles/site.css itself declares (ADR-0011
+// supersedes the vendored terracotta tokens): the dark block
+// `:root:not([data-theme='light'])`, the light block `:root[data-theme='light']`
+// and the print block `:root:root:root` inside `@media print`. Keys are
+// `<theme>:<semantic name>`, e.g. `dark:surface-bg`.
+const THEMES = ['dark', 'light', 'print'];
+const BLOCK_SELECTORS = {
+  dark: ":root:not([data-theme='light'])",
+  light: ":root[data-theme='light']",
+  print: ':root:root:root',
 };
 
 // Pairs site.css actually renders. `kind` picks the threshold: 'text' is a
@@ -95,6 +60,11 @@ const PAIRS = [
   { fg: 'accent', bg: 'surface-elevated', kind: 'focus-ring' },
   { fg: 'accent-fg', bg: 'accent', kind: 'text' },
   { fg: 'surface-fg-muted', bg: 'surface-card', kind: 'text' },
+  { fg: 'surface-fg', bg: 'surface-card', kind: 'text' },
+  { fg: 'accent', bg: 'surface-card', kind: 'focus-ring' },
+  { fg: 'focus-ring', bg: 'surface-bg', kind: 'focus-ring' },
+  { fg: 'focus-ring', bg: 'surface-elevated', kind: 'focus-ring' },
+  { fg: 'focus-ring', bg: 'surface-card', kind: 'focus-ring' },
 ];
 
 // Named exemptions only, never a lowered threshold: { theme, fg, bg, reason }.
@@ -125,12 +95,26 @@ function contrastRatio(hex1, hex2) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function parseTokens(css) {
+/**
+ * Reads the colour overrides out of site.css text into a map keyed
+ * `<theme>:<name>` (dark, light, print). A block that is absent simply
+ * contributes no keys, so a deleted override surfaces as an unresolved pair.
+ */
+export function parseSiteTokens(siteCssText) {
+  const css = stripComments(siteCssText);
   const tokens = new Map();
-  const re = /--(mctl-[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g;
-  let m;
-  while ((m = re.exec(css))) {
-    tokens.set(m[1], m[2]);
+  const printBlock = extractAtRuleBlock(css, '@media print');
+  const withoutPrint = printBlock ? css.slice(0, printBlock.start) + css.slice(printBlock.end) : css;
+  const sources = { dark: withoutPrint, light: withoutPrint, print: printBlock ? printBlock.block : '' };
+  for (const theme of THEMES) {
+    const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = sources[theme].match(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'm'));
+    if (!match) continue;
+    const re = /--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g;
+    let m;
+    while ((m = re.exec(match[1]))) {
+      tokens.set(`${theme}:${m[1]}`, m[2]);
+    }
   }
   return tokens;
 }
@@ -221,15 +205,7 @@ export function parseContentLinkColours(siteCssText) {
   const visited = findRuleColor(withoutPrint, 'main a:visited:not(:hover)');
   const hover = findRuleColor(withoutPrint, 'main a:hover');
 
-  let print = null;
-  if (printBlock) {
-    const accentMatch = printBlock.block.match(/--accent:\s*([^;]+);/);
-    if (accentMatch) {
-      print = classifyColorValue(accentMatch[1]);
-    }
-  }
-
-  return { normal, visited, hover, print };
+  return { normal, visited, hover };
 }
 
 /**
@@ -244,10 +220,7 @@ export function parseContentLinkColours(siteCssText) {
 function resolveHex(colour, theme, tokens) {
   if (!colour) return null;
   if (colour.kind === 'hex') return colour.value;
-  const semanticName = colour.name.replace(/^--/, '');
-  const rawName = CONTENT_LINK_SEMANTIC_TOKENS[theme][semanticName];
-  if (!rawName) return null;
-  return tokens.get(rawName) ?? null;
+  return tokens.get(`${theme}:${colour.name.replace(/^--/, '')}`) ?? null;
 }
 
 /**
@@ -266,9 +239,10 @@ function resolveHex(colour, theme, tokens) {
  * than to prose. `tokens` is the raw --mctl-* map parsed from mctl.css by
  * `parseTokens`.
  */
-export function contentLinkChecks({ siteCssText, tokens }) {
+export function contentLinkChecks({ siteCssText }) {
   const problems = [];
   const report = [];
+  const tokens = parseSiteTokens(siteCssText);
   const parsed = parseContentLinkColours(siteCssText);
 
   const STATES = [
@@ -277,7 +251,9 @@ export function contentLinkChecks({ siteCssText, tokens }) {
     { key: 'hover', label: 'main a:hover' },
   ];
 
-  for (const theme of ['dark', 'light']) {
+  for (const theme of THEMES) {
+    // Print paints on a forced white page; the other themes on both surfaces.
+    const backgrounds = theme === 'print' ? ['surface-bg'] : ['surface-bg', 'surface-elevated'];
     for (const { key, label } of STATES) {
       const colour = parsed[key];
       if (!colour) {
@@ -289,11 +265,10 @@ export function contentLinkChecks({ siteCssText, tokens }) {
         problems.push(`check-contrast: could not resolve content link colour for "${label}" in theme ${theme}`);
         continue;
       }
-      for (const bg of ['surface-bg', 'surface-elevated']) {
-        const bgRaw = SEMANTIC_TOKENS[theme][bg];
-        const bgHex = tokens.get(bgRaw);
+      for (const bg of backgrounds) {
+        const bgHex = tokens.get(`${theme}:${bg}`);
         if (!bgHex) {
-          problems.push(`check-contrast: could not resolve ${theme}/${bg} (${bgRaw}) from mctl.css`);
+          problems.push(`check-contrast: could not resolve ${theme}/${bg} from src/styles/site.css`);
           continue;
         }
         const ratio = contrastRatio(fgHex, bgHex);
@@ -309,25 +284,6 @@ export function contentLinkChecks({ siteCssText, tokens }) {
     }
   }
 
-  // Print: the override if present (a literal hex, theme-independent),
-  // otherwise the dark --accent, which is what an unpatched browser resolves
-  // --accent to inside @media print (the print block never sets data-theme).
-  const printHex = parsed.print
-    ? resolveHex(parsed.print, 'light', tokens)
-    : resolveHex({ kind: 'var', name: '--accent' }, 'dark', tokens);
-
-  if (!printHex) {
-    problems.push('check-contrast: could not resolve the print content-link colour');
-  } else {
-    const ratio = contrastRatio(printHex, '#ffffff');
-    report.push(`check-contrast: [print] content link (${printHex}) over #ffffff = ${ratio.toFixed(2)}:1 (min ${TEXT_MIN_RATIO}:1, text)`);
-    if (ratio < TEXT_MIN_RATIO) {
-      problems.push(
-        `check-contrast: [print] content link colour (${printHex}) over #fff is ${ratio.toFixed(2)}:1, below the ${TEXT_MIN_RATIO}:1 minimum`,
-      );
-    }
-  }
-
   return { problems, report };
 }
 
@@ -336,8 +292,8 @@ export function contentLinkChecks({ siteCssText, tokens }) {
  * wrapper over `contentLinkChecks()` so every assertion in
  * test/check-contrast.test.ts stands untouched.
  */
-export function contentLinkProblems({ siteCssText, tokens }) {
-  return contentLinkChecks({ siteCssText, tokens }).problems;
+export function contentLinkProblems({ siteCssText }) {
+  return contentLinkChecks({ siteCssText }).problems;
 }
 
 /**
@@ -348,29 +304,29 @@ export function contentLinkProblems({ siteCssText, tokens }) {
  * `docs/accessibility-checklist.md` quotes (4.81:1, 5.62:1, 3.64:1) were
  * traceable only to prose, never to a CI log.
  */
-export function contentLinkReport({ siteCssText, tokens }) {
-  return contentLinkChecks({ siteCssText, tokens }).report;
+export function contentLinkReport({ siteCssText }) {
+  return contentLinkChecks({ siteCssText }).report;
 }
 
 async function main() {
-  const mctlCssPath = await resolveMctlCssPath();
-  const [mctlCss, siteCss] = await Promise.all([readFile(mctlCssPath, 'utf8'), readFile(SITE_CSS_PATH, 'utf8')]);
-  const tokens = parseTokens(mctlCss);
+  const siteCss = await readFile(SITE_CSS_PATH, 'utf8');
+  const tokens = parseSiteTokens(siteCss);
 
   const problems = [];
   const report = [];
 
-  for (const theme of ['dark', 'light']) {
-    const map = SEMANTIC_TOKENS[theme];
+  for (const theme of THEMES) {
     for (const { fg, bg, kind } of PAIRS) {
-      const fgRaw = map[fg];
-      const bgRaw = map[bg];
-      const fgHex = tokens.get(fgRaw);
-      const bgHex = tokens.get(bgRaw);
+      const fgHex = tokens.get(`${theme}:${fg}`);
+      const bgHex = tokens.get(`${theme}:${bg}`);
       if (!fgHex || !bgHex) {
-        problems.push(
-          `check-contrast: could not resolve ${theme}/${fg} (${fgRaw}) or ${theme}/${bg} (${bgRaw}) from ${path.relative(ROOT, mctlCssPath)}`,
-        );
+        // Print only overrides the tokens it needs; the card and elevated
+        // surfaces do not exist on paper.
+        if (theme === 'print' && !['surface-elevated', 'surface-card'].includes(bg)) {
+          problems.push(`check-contrast: could not resolve ${theme}/${fg} or ${theme}/${bg} from src/styles/site.css`);
+        } else if (theme !== 'print') {
+          problems.push(`check-contrast: could not resolve ${theme}/${fg} or ${theme}/${bg} from src/styles/site.css`);
+        }
         continue;
       }
       const ratio = contrastRatio(fgHex, bgHex);
@@ -388,7 +344,7 @@ async function main() {
     console.log(line);
   }
 
-  const contentChecks = contentLinkChecks({ siteCssText: siteCss, tokens });
+  const contentChecks = contentLinkChecks({ siteCssText: siteCss });
   problems.push(...contentChecks.problems);
   for (const line of contentChecks.report) {
     console.log(line);
