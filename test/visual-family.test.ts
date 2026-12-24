@@ -14,20 +14,10 @@ const siteCss = read('src/styles/site.css');
 const css = siteCss.replace(/\/\*[\s\S]*?\*\//g, '');
 const DIST = path.join(ROOT, 'dist');
 
-// `npm run build` runs this file again after `astro build` with REQUIRE_DIST=1,
-// which turns the skip off: a missing or partial dist/ then fails. Without it
-// (`npm test` before a build) the checks are reported as skipped, and any error
-// other than a missing file throws instead of passing for "no build".
-function isMissing(p: string): boolean {
-  try {
-    statSync(p);
-    return false;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
-    throw error;
-  }
-}
-const skip = !process.env.REQUIRE_DIST && isMissing(DIST) ? 'dist/ is absent: run npm run build first' : false;
+// The dist/ checks run only with REQUIRE_DIST=1, which `npm run build` sets for
+// its second run of this file, after `astro build`. Before that dist/ is absent
+// or left over from an older build, so they are reported as skipped.
+const skip = process.env.REQUIRE_DIST ? false : 'runs after the build, with REQUIRE_DIST=1';
 
 function block(selector: string): string {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
