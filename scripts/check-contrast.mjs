@@ -173,7 +173,7 @@ export function structureProblems(siteCssText) {
   const problems = [];
   if (css.includes('\\')) problems.push('check-contrast: src/styles/site.css uses a CSS escape');
   const { blocks, declarations, balanced } = parseCss(css);
-  if (!balanced) problems.push('check-contrast: src/styles/site.css has unbalanced braces or quotes');
+  if (!balanced) problems.push('check-contrast: src/styles/site.css has unbalanced brackets or quotes, or a separator inside brackets');
   for (const path of blocks) {
     const where = path.join(' > ');
     const own = path.at(-1);
@@ -197,10 +197,10 @@ export function structureProblems(siteCssText) {
     } else if (MEASURED_TOKENS.has(property.replace(/^--/, '')) && property.startsWith('--')) {
       if (themeBlocks.has(where)) themeBlocks.get(where).push(`${property}:${value}`);
       else problems.push(`check-contrast: "${where}" declares ${property} outside the known theme blocks`);
-    } else if (PAINT.test(property.toLowerCase())) {
+    } else if (PAINT.test(property)) {
       const problem = path.some((p) => /\bprint\b/i.test(p) && p.startsWith('@'))
         ? `check-contrast: "${where}" sets ${property}, and print colours come from the tokens only`
-        : paintProblem(path.at(-1), property.toLowerCase(), value);
+        : paintProblem(path.at(-1), property, value);
       if (problem) problems.push(problem);
     }
   }
@@ -227,18 +227,25 @@ function parseCss(css) {
   const path = [];
   let text = '';
   let balanced = true;
+  let depth = 0;
   const flush = () => {
     const statement = squash(text);
     text = '';
     if (!statement) return;
     const colon = statement.indexOf(':');
+    const name = colon === -1 ? statement : statement.slice(0, colon).trim();
     declarations.push({
       path: [...path],
-      property: colon === -1 ? statement : statement.slice(0, colon).trim(),
+      // Property names are case-insensitive, custom properties are not.
+      property: name.startsWith('--') ? name : name.toLowerCase(),
       value: colon === -1 ? '' : statement.slice(colon + 1).trim(),
     });
   };
   for (const [token] of css.matchAll(/"[^"\n]*"|'[^'\n]*'|[\s\S]/g)) {
+    if ('(['.includes(token)) depth += 1;
+    else if (')]'.includes(token)) depth -= 1;
+    // A separator inside brackets belongs to a value, which is not read here.
+    else if ('{};'.includes(token) && depth !== 0) balanced = false;
     if (token === '{') {
       path.push(squash(text));
       blocks.push([...path]);
