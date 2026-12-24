@@ -137,6 +137,48 @@ export function parseSiteTokens(siteCssText) {
   return tokens;
 }
 
+const LIGHT_FALLBACK_SELECTOR = ':root:not([data-theme])';
+const MEASURED_TOKENS = new Set(PAIRS.flatMap(({ fg, bg }) => [fg, bg]));
+
+/**
+ * The ratios are only true for the shape of site.css this script reads, so
+ * anything outside that shape is a problem in itself, wherever it sits in the
+ * file: a measured token declared outside the known theme blocks, a second
+ * print block, a text colour set for print, a CSS escape, or a no-JavaScript
+ * light block that differs from the light theme.
+ */
+export function structureProblems(siteCssText) {
+  const css = stripComments(siteCssText);
+  const problems = [];
+  if (css.includes('\\')) problems.push('check-contrast: src/styles/site.css uses a CSS escape');
+  if ((css.match(/@media[^{]*\bprint\b/gi) ?? []).length !== 1) {
+    problems.push('check-contrast: src/styles/site.css must have exactly one print block');
+  }
+  const print = extractAtRuleBlock(css, '@media print');
+  if (print && /(?:^|[{;\s])color\s*:/i.test(print.block)) {
+    problems.push('check-contrast: the print block sets a text colour, which is not measured');
+  }
+  const seen = new Map();
+  for (const [, prelude, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const declared = [...body.matchAll(/--([a-z0-9-]+)\s*:([^;]*)/gi)]
+      .filter(([, name]) => MEASURED_TOKENS.has(name))
+      .map(([, name, raw]) => `${name}:${raw.trim()}`);
+    if (declared.length === 0) continue;
+    const selector = prelude.split(';').pop().trim();
+    seen.set(selector, [...(seen.get(selector) ?? []), declared.sort().join(';')]);
+  }
+  const known = [...Object.values(BLOCK_SELECTORS), LIGHT_FALLBACK_SELECTOR];
+  for (const [selector, blocks] of seen) {
+    if (!known.includes(selector) || blocks.length !== 1) {
+      problems.push(`check-contrast: "${selector}" declares a measured colour token outside the known theme blocks`);
+    }
+  }
+  if (seen.get(LIGHT_FALLBACK_SELECTOR)?.[0] !== seen.get(BLOCK_SELECTORS.light)?.[0]) {
+    problems.push('check-contrast: the no-JavaScript light block differs from the light theme');
+  }
+  return problems;
+}
+
 function isExempt(theme, fg, bg) {
   return EXEMPTIONS.some((e) => e.theme === theme && e.fg === fg && e.bg === bg);
 }
@@ -258,7 +300,7 @@ function resolveHex(colour, theme, tokens) {
  * `parseTokens`.
  */
 export function contentLinkChecks({ siteCssText }) {
-  const problems = [];
+  const problems = structureProblems(siteCssText);
   const report = [];
   const tokens = parseSiteTokens(siteCssText);
   const parsed = parseContentLinkColours(siteCssText);

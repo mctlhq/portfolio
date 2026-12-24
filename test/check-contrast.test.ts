@@ -73,6 +73,20 @@ test('short hex is read, and a token that is not one plain hex declaration is a 
   }
 });
 
+test('a colour rule the script does not measure is a problem wherever it sits', () => {
+  assert.deepEqual(contentLinkProblems({ siteCssText }), []);
+  for (const extra of [
+    ':root:not([data-theme=light]) { --surface-fg: #111316; }',
+    'main a { --accent: #111316; }',
+    '@media print { main a { color: #fff; } }',
+    '@media screen, print { main a { color: #fff; } }',
+  ]) {
+    assert.ok(contentLinkProblems({ siteCssText: `${siteCssText}\n${extra}\n` }).length > 0, extra);
+  }
+  const inPrint = siteCssText.replace('@media print {', '@media print { main a { color: #fff; }');
+  assert.ok(contentLinkProblems({ siteCssText: inPrint }).length > 0);
+});
+
 test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {
   const parsed = parseContentLinkColours(siteCssText);
   assert.deepEqual(parsed.normal, { kind: 'var', name: '--surface-fg' });
