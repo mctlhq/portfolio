@@ -153,11 +153,6 @@ pre,
   color: var(--surface-fg);
   text-decoration: none;
 }
-.site-name[aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-  text-decoration-thickness: 2px;
-}
 /* Below 930px the links drop to a second row; they are never hidden. */
 @media (max-width: 930px) {
   .site-header {
@@ -184,6 +179,12 @@ pre,
   text-decoration: underline;
   text-underline-offset: 0.25em;
   text-decoration-thickness: 1px;
+}
+/* After the hover rule at equal specificity, so hover never thins it. */
+.site-name[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 2px;
 }
 /* Current-page marking (Nav.astro derives aria-current from
  * Astro.url.pathname at build time; matched on attribute presence so both

@@ -14,8 +14,9 @@ const siteCss = read('src/styles/site.css');
 const css = siteCss.replace(/\/\*[\s\S]*?\*\//g, '');
 const DIST = path.join(ROOT, 'dist');
 
-// `npm run build` runs this file again after `astro build`, so the dist/ checks
-// below always run in CI. Before a build they are reported as skipped; any error
+// `npm run build` runs this file again after `astro build` with REQUIRE_DIST=1,
+// which turns the skip off: a missing or partial dist/ then fails. Without it
+// (`npm test` before a build) the checks are reported as skipped, and any error
 // other than a missing file throws instead of passing for "no build".
 function isMissing(p: string): boolean {
   try {
@@ -26,7 +27,7 @@ function isMissing(p: string): boolean {
     throw error;
   }
 }
-const skip = isMissing(path.join(DIST, 'index.html')) ? 'dist/ is absent: run npm run build first' : false;
+const skip = !process.env.REQUIRE_DIST && isMissing(path.join(DIST, 'index.html')) ? 'dist/ is absent: run npm run build first' : false;
 
 function block(selector: string): string {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

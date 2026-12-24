@@ -117,10 +117,13 @@ export function parseSiteTokens(siteCssText) {
     const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     // Later declarations win, as in the cascade. A value this script cannot
     // measure removes the key, so the pair is reported as unresolved instead
-    // of being measured with a colour the browser no longer renders.
+    // of being measured with a colour the browser no longer renders. So does
+    // `!important`, for good: a later plain declaration would not beat it.
+    const important = new Set();
     for (const [, body] of sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
       for (const [, name, raw] of body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+)(?:;|$)/g)) {
-        const hex = normalizeHex(raw.trim());
+        if (/!\s*important/i.test(raw)) important.add(name);
+        const hex = important.has(name) ? null : normalizeHex(raw.trim());
         if (hex) tokens.set(`${theme}:${name}`, hex);
         else tokens.delete(`${theme}:${name}`);
       }

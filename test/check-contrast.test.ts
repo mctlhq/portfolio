@@ -60,6 +60,8 @@ test('a later override wins, in short hex too, and a value the script cannot mea
   for (const value of ['#111', 'rgb(17 17 17)', 'var(--surface-bg)']) {
     assert.ok(contentLinkProblems({ siteCssText: after(value) }).length > 0, value);
   }
+  const important = siteCssText.replace('--surface-fg: #f6f5f2;', '--surface-fg: #111 !important;\n  --surface-fg: #f6f5f2;');
+  assert.ok(contentLinkProblems({ siteCssText: important }).length > 0);
   const laterBlock = `${siteCssText}\n:root:not([data-theme='light']) { --surface-fg: #111 }\n`;
   assert.ok(contentLinkProblems({ siteCssText: laterBlock }).length > 0);
 });
