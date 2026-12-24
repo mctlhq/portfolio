@@ -11,8 +11,8 @@ const current = (href: string) =>
 
 <header class="site-header">
   <span id="nav-label" class="visually-hidden"><Lang en={ui.navLabel.en} ru={ui.navLabel.ru} /></span>
+  <a class="site-name" href="/" aria-current={current('/')}><Lang en={ui.heroName.en} ru={ui.heroName.ru} /></a>
   <nav class="site-nav" aria-labelledby="nav-label">
-    <a class="site-name" href="/" aria-current={current('/')}><Lang en={ui.heroName.en} ru={ui.heroName.ru} /></a>
     <a href="/work/" aria-current={current('/work/')}><Lang en={ui.navWork.en} ru={ui.navWork.ru} /></a>
     <a href="/approach/" aria-current={current('/approach/')}><Lang en={ui.navApproach.en} ru={ui.navApproach.ru} /></a>
     <a href="/colophon/" aria-current={current('/colophon/')}><Lang en={ui.navColophon.en} ru={ui.navColophon.ru} /></a>

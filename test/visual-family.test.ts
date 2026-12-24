@@ -62,6 +62,10 @@ test('T2: Nav.astro renders the name link first, then Work, Approach, Colophon, 
   const hrefs = [...nav.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(hrefs, ['/', '/work/', '/approach/', '/colophon/']);
   assert.match(nav, /<a class="site-name" href="\/"[^>]*>\s*<Lang en=\{ui\.heroName\.en\} ru=\{ui\.heroName\.ru\} \/>/);
+  const navBlock = nav.match(/<nav\b[\s\S]*?<\/nav>/)?.[0] ?? '';
+  assert.ok(navBlock.length > 0);
+  assert.doesNotMatch(navBlock, /site-name/, 'the name link must be a direct child of <header>, not inside .site-nav');
+  assert.ok(nav.indexOf('class="site-name"') < nav.indexOf('<nav'));
   assert.doesNotMatch(nav, /navHome/);
   assert.match(read('src/i18n/ui.ts'), /navHome/);
 });

@@ -150,6 +150,13 @@ pre,
   font-family: var(--font-heading);
   font-weight: 500;
   font-size: 1.15rem;
+  color: var(--surface-fg);
+  text-decoration: none;
+}
+.site-name[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 2px;
 }
 /* Below 930px the links drop to a second row; they are never hidden. */
 @media (max-width: 930px) {
