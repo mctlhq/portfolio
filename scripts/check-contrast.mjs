@@ -168,47 +168,102 @@ function paintProblem(selector, property, value) {
  * The ratios are only true for the shape of site.css this script reads, so
  * anything outside that shape is a problem in itself, wherever it sits in the
  * file: a measured token declared outside the known theme blocks, a second
- * print block, a text colour set for print, a background or text colour not
- * listed above, a CSS escape, or a no-JavaScript light block that differs from
+ * print block, any colour set for print, a background or text colour not
+ * listed above, a nested style rule, an at-rule other than @media and
+ * @font-face, a CSS escape, or a no-JavaScript light block that differs from
  * the light theme.
  */
 export function structureProblems(siteCssText) {
   const css = stripComments(siteCssText);
   const problems = [];
   if (css.includes('\\')) problems.push('check-contrast: src/styles/site.css uses a CSS escape');
-  if ((css.match(/@media[^{]*\bprint\b/gi) ?? []).length !== 1) {
-    problems.push('check-contrast: src/styles/site.css must have exactly one print block');
+  const { blocks, declarations, balanced } = parseCss(css);
+  if (!balanced) problems.push('check-contrast: src/styles/site.css has unbalanced braces or quotes');
+  for (const path of blocks) {
+    const where = path.join(' > ');
+    const own = path.at(-1);
+    if (own.startsWith('@') && !/^@(media |font-face$)/.test(own)) {
+      problems.push(`check-contrast: "${where}" is an at-rule this script does not read`);
+    }
+    if (path.filter((p) => !p.startsWith('@')).length > 1) {
+      problems.push(`check-contrast: "${where}" is a nested style rule, which this script does not read`);
+    }
   }
-  const print = extractAtRuleBlock(css, '@media print');
-  if (print && /(?:^|[{;\s])color\s*:/i.test(print.block)) {
-    problems.push('check-contrast: the print block sets a text colour, which is not measured');
+  const print = blocks.filter((path) => /^@media\b.*\bprint\b/i.test(path.at(-1)));
+  if (print.length !== 1 || print[0].join(' > ') !== '@media print') {
+    problems.push('check-contrast: src/styles/site.css must have exactly one print block, a top-level "@media print"');
   }
-  const seen = new Map();
-  for (const [, prelude, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-    const selector = prelude.split(';').pop().trim().replace(/\s+/g, ' ');
-    for (const declaration of body.split(';')) {
-      const colon = declaration.indexOf(':');
-      if (colon === -1) continue;
-      const value = declaration.slice(colon + 1).trim().replace(/\s+/g, ' ');
-      const problem = paintProblem(selector, declaration.slice(0, colon).trim().toLowerCase(), value);
+
+  const themeBlocks = new Map(
+    [
+      BLOCK_SELECTORS.dark,
+      BLOCK_SELECTORS.light,
+      `@media print > ${BLOCK_SELECTORS.print}`,
+      `@media (prefers-color-scheme: light) > ${LIGHT_FALLBACK_SELECTOR}`,
+    ].map((where) => [where, []]),
+  );
+  for (const { path, property, value } of declarations) {
+    const where = path.join(' > ');
+    if (path.length === 0) {
+      problems.push(`check-contrast: "${property}" sits outside any rule`);
+    } else if (MEASURED_TOKENS.has(property.replace(/^--/, '')) && property.startsWith('--')) {
+      if (themeBlocks.has(where)) themeBlocks.get(where).push(`${property}:${value}`);
+      else problems.push(`check-contrast: "${where}" declares ${property} outside the known theme blocks`);
+    } else if (PAINT.test(property.toLowerCase())) {
+      const problem = path.some((p) => /\bprint\b/i.test(p) && p.startsWith('@'))
+        ? `check-contrast: "${where}" sets ${property}, and print colours come from the tokens only`
+        : paintProblem(path.at(-1), property.toLowerCase(), value);
       if (problem) problems.push(problem);
     }
-    const declared = [...body.matchAll(/--([a-z0-9-]+)\s*:([^;]*)/gi)]
-      .filter(([, name]) => MEASURED_TOKENS.has(name))
-      .map(([, name, raw]) => `${name}:${raw.trim()}`);
-    if (declared.length === 0) continue;
-    seen.set(selector, [...(seen.get(selector) ?? []), declared.sort().join(';')]);
   }
-  const known = [...Object.values(BLOCK_SELECTORS), LIGHT_FALLBACK_SELECTOR];
-  for (const [selector, blocks] of seen) {
-    if (!known.includes(selector) || blocks.length !== 1) {
-      problems.push(`check-contrast: "${selector}" declares a measured colour token outside the known theme blocks`);
-    }
-  }
-  if (seen.get(LIGHT_FALLBACK_SELECTOR)?.[0] !== seen.get(BLOCK_SELECTORS.light)?.[0]) {
+  const [, light, , fallback] = [...themeBlocks.values()].map((list) => list.sort().join(';'));
+  if (light !== fallback) {
     problems.push('check-contrast: the no-JavaScript light block differs from the light theme');
   }
   return problems;
+}
+
+/**
+ * Splits comment-free CSS into its blocks and declarations, each with the full
+ * path of enclosing preludes, so nesting and media queries are visible to the
+ * checks above. Quoted strings are opaque.
+ */
+function parseCss(css) {
+  const squash = (text) => text.trim().replace(/\s+/g, ' ');
+  const blocks = [];
+  const declarations = [];
+  const path = [];
+  let text = '';
+  let balanced = true;
+  const flush = () => {
+    const statement = squash(text);
+    text = '';
+    if (!statement) return;
+    const colon = statement.indexOf(':');
+    declarations.push({
+      path: [...path],
+      property: colon === -1 ? statement : statement.slice(0, colon).trim(),
+      value: colon === -1 ? '' : statement.slice(colon + 1).trim(),
+    });
+  };
+  for (const [token] of css.matchAll(/"[^"\n]*"|'[^'\n]*'|[\s\S]/g)) {
+    if (token === '{') {
+      path.push(squash(text));
+      blocks.push([...path]);
+      text = '';
+    } else if (token === '}') {
+      flush();
+      if (path.length === 0) balanced = false;
+      path.pop();
+    } else if (token === ';') {
+      flush();
+    } else {
+      if (token === '"' || token === "'") balanced = false;
+      text += token;
+    }
+  }
+  flush();
+  return { blocks, declarations, balanced: balanced && path.length === 0 };
 }
 
 function isExempt(theme, fg, bg) {

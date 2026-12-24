@@ -83,15 +83,28 @@ test('a colour rule the script does not measure is a problem wherever it sits', 
     'main a { background-color: #111111; }',
     'main { background: var(--accent) }',
     'main p { opacity: 0.4; }',
+    'main { p { margin: 0; } }',
+    '@layer x { main { margin: 0; } }',
+    '@supports (color: red) { :root { --accent: #111316; } }',
+    '@media (min-width: 1px) { .chip { background: #111316; } }',
+    'main a { margin: 0; } }',
+    '@import "x.css";',
     'main p { color: var(--accent-fg); }',
     '.cta-primary:active { color: var(--surface-fg); }',
   ]) {
     assert.ok(contentLinkProblems({ siteCssText: `${siteCssText}\n${extra}\n` }).length > 0, extra);
   }
-  for (const rule of ['main a { color: #fff; }', 'main a { background-color: #111111; }']) {
+  for (const rule of [
+    'main a { color: #fff; }',
+    'main a { background-color: #111111; }',
+    'main a { background-color: #111111; &:hover { text-decoration: underline; } }',
+  ]) {
     const inPrint = siteCssText.replace('@media print {', `@media print { ${rule}`);
     assert.ok(contentLinkProblems({ siteCssText: inPrint }).length > 0, rule);
   }
+  const wrongScheme = siteCssText.replace('@media (prefers-color-scheme: light)', '@media (prefers-color-scheme: dark)');
+  assert.notEqual(wrongScheme, siteCssText);
+  assert.ok(contentLinkProblems({ siteCssText: wrongScheme }).length > 0);
 });
 
 test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {
