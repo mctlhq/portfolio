@@ -96,6 +96,9 @@ test('a colour rule the script does not measure is a problem wherever it sits', 
     'main { --note: [; --x: 1; ]; }',
     'main p { color: var(--accent-fg); }',
     '.cta-primary:active { color: var(--surface-fg); }',
+    'main a.cta-primary:hover { color: var(--surface-fg); }',
+    'main .block a:hover { color: var(--surface-fg); }',
+    '.chip { color: var(--surface-fg-muted); }',
   ]) {
     assert.ok(contentLinkProblems({ siteCssText: `${siteCssText}\n${extra}\n` }).length > 0, extra);
   }

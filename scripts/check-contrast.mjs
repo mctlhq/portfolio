@@ -135,36 +135,70 @@ export function parseSiteTokens(siteCssText) {
 
 const MEASURED_TOKENS = new Set(PAIRS.flatMap(({ fg, bg }) => [fg, bg]));
 
-// Every background the stylesheet paints. All but `.cta-primary` are surfaces
-// that PAIRS measures each text colour against; a new one belongs here only
-// once its pairs are measured.
-const BACKGROUNDS = new Set([
-  '.skip-link:focus|background|var(--surface-elevated)',
-  '.icon-toggle|background|var(--surface-card)',
-  '.icon-toggle:hover|background|var(--surface-elevated)',
-  '.cta-primary|background-color|var(--accent)',
-  '.chip|background|var(--surface-elevated)',
-  '.table-scroll::after|background-image|linear-gradient(to left, var(--surface-bg), transparent)',
-]);
-// Text colours measured on every surface, so safe on any selector.
-const TEXT_COLOURS = new Set(['var(--surface-fg)', 'var(--surface-fg-muted)', 'var(--accent)', 'inherit']);
-const PAINT = /^(color|background(-[a-z-]+)?|opacity|filter|backdrop-filter|mix-blend-mode|text-shadow|all|-webkit-text-[a-z-]+)$/;
-
-function paintProblem(selector, property, value) {
-  if (!PAINT.test(property)) return null;
-  const where = `check-contrast: "${selector}" sets ${property}: ${value}, which is not measured`;
-  if (property !== 'color') return BACKGROUNDS.has(`${selector}|${property}|${value}`) ? null : where;
-  // `.cta-primary` is the one accent-filled element: accent-fg there, nowhere else.
-  const expected = selector.startsWith('.cta-primary') ? value === 'var(--accent-fg)' : TEXT_COLOURS.has(value);
-  return expected ? null : where;
-}
+// Every colour the stylesheet paints, in source order. Text colours resolve to
+// tokens PAIRS measures on every surface, and backgrounds to those surfaces;
+// `.cta-primary` alone paints accent-fg over accent. The list is compared
+// whole, so a new, changed, repeated or reordered rule fails until its pairs
+// are measured and it is added here.
+export const PAINT_INVENTORY = [
+  '.site-name | color: var(--surface-fg)',
+  '.site-nav a | color: var(--surface-fg)',
+  '.site-nav a[aria-current] | color: var(--accent)',
+  '.skip-link:focus | background: var(--surface-elevated)',
+  '.skip-link:focus | color: var(--surface-fg)',
+  '.breadcrumb li + li::before | color: var(--surface-fg-muted)',
+  '.icon-toggle | background: var(--surface-card)',
+  '.icon-toggle | color: var(--surface-fg-muted)',
+  '.icon-toggle:hover | background: var(--surface-elevated)',
+  '.site-footer | color: var(--surface-fg-muted)',
+  '.site-footer a | color: inherit',
+  '.eyebrow | color: var(--surface-fg-muted)',
+  '.subline | color: var(--surface-fg-muted)',
+  '.stat-label | color: var(--surface-fg-muted)',
+  '.stat-caption, .stat-attribution | color: var(--surface-fg-muted)',
+  '.cta | color: var(--surface-fg)',
+  '.cta:hover | color: var(--accent)',
+  '.cta-primary | background-color: var(--accent)',
+  '.cta-primary | color: var(--accent-fg)',
+  '.platform-block .step-tag | color: var(--surface-fg-muted)',
+  '.capability-list p | color: var(--surface-fg-muted)',
+  '.project-summary | color: var(--surface-fg-muted)',
+  '.chip | color: var(--surface-fg-muted)',
+  '.chip | background: var(--surface-elevated)',
+  '.project-links a | color: var(--surface-fg)',
+  'main a | color: var(--surface-fg)',
+  'main a:visited:not(:hover) | color: var(--surface-fg)',
+  'main a:hover | color: var(--surface-fg)',
+  '.cta:visited:not(:hover) | color: var(--surface-fg)',
+  '.cta-primary:hover | color: var(--accent-fg)',
+  '.cta-primary:visited:not(:hover) | color: var(--accent-fg)',
+  '.project-links a:hover, .project-links a:visited:not(:hover) | color: var(--surface-fg)',
+  '.project-metrics | color: var(--surface-fg-muted)',
+  '.cycle-svg | color: var(--surface-fg)',
+  '.cycle-node rect | fill: var(--surface-elevated)',
+  '.cycle-node text | fill: currentColor',
+  '.cycle-edges path | fill: none',
+  '.cycle-legend | color: var(--surface-fg-muted)',
+  '.table-hint | color: var(--surface-fg-muted)',
+  '@media (max-width: 599px) > .table-scroll::after | background-image: linear-gradient(to left, var(--surface-bg), transparent)',
+  'table.cycles caption, table.adr-index caption | color: var(--surface-fg-muted)',
+  'table.cycles th, table.adr-index th | color: var(--surface-fg-muted)',
+  '.lead-time-missing | color: var(--surface-fg-muted)',
+  '.step-interval | color: var(--surface-fg-muted)',
+  '.cycle-totals | color: var(--surface-fg-muted)',
+  '.journal-meta dt | color: var(--surface-fg-muted)',
+  '.journal-abandoned | color: var(--surface-fg-muted)',
+  '.intervention-at | color: var(--surface-fg-muted)',
+  '.adr-meta | color: var(--surface-fg-muted)',
+];
+const PAINT =
+  /^(color|background(-[a-z-]+)?|fill|opacity|filter|backdrop-filter|mix-blend-mode|text-shadow|all|-webkit-text-[a-z-]+)$/;
 
 /**
  * The ratios are only true for the shape of site.css this script reads, so
  * anything outside that shape is a problem in itself, wherever it sits in the
  * file: a measured token declared outside the known theme blocks, a second
- * print block, any colour set for print, a background or text colour not
- * listed above, a nested style rule, an at-rule other than @media and
+ * print block, a colour rule that differs from PAINT_INVENTORY, a nested style rule, an at-rule other than @media and
  * @font-face, a CSS escape, or a no-JavaScript light block that differs from
  * the light theme.
  */
@@ -189,6 +223,7 @@ export function structureProblems(siteCssText) {
     problems.push('check-contrast: src/styles/site.css must have exactly one print block, a top-level "@media print"');
   }
 
+  const painted = [];
   const themeBlocks = new Map([...Object.values(THEME_PATHS), LIGHT_FALLBACK_PATH].map((where) => [where, []]));
   for (const { path, property, value } of declarations) {
     const where = path.join(' > ');
@@ -198,11 +233,14 @@ export function structureProblems(siteCssText) {
       if (themeBlocks.has(where)) themeBlocks.get(where).push(`${property}:${value}`);
       else problems.push(`check-contrast: "${where}" declares ${property} outside the known theme blocks`);
     } else if (PAINT.test(property)) {
-      const problem = path.some((p) => /\bprint\b/i.test(p) && p.startsWith('@'))
-        ? `check-contrast: "${where}" sets ${property}, and print colours come from the tokens only`
-        : paintProblem(path.at(-1), property, value);
-      if (problem) problems.push(problem);
+      painted.push(`${where} | ${property}: ${value}`);
     }
+  }
+  const at = [...Array(Math.max(painted.length, PAINT_INVENTORY.length)).keys()].find((i) => painted[i] !== PAINT_INVENTORY[i]);
+  if (at !== undefined) {
+    problems.push(
+      `check-contrast: colour rule ${at + 1} is "${painted[at] ?? 'missing'}", PAINT_INVENTORY expects "${PAINT_INVENTORY[at] ?? 'nothing'}"`,
+    );
   }
   // Browsers print on white paper whatever the token says.
   if (parseSiteTokens(siteCssText).get('print:surface-bg') !== '#ffffff') {
