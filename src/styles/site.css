@@ -161,7 +161,7 @@ pre,
 /* Below 930px the links drop to a second row; they are never hidden. */
 @media (max-width: 930px) {
   .site-header {
-    row-gap: var(--mctl-space-2);
+    row-gap: 0;
   }
   .site-nav {
     order: 3;
@@ -178,8 +178,12 @@ pre,
   color: var(--surface-fg);
   text-decoration: none;
 }
+/* --accent equals --surface-fg, so hover is an underline, not a colour. */
+.site-name:hover,
 .site-nav a:hover {
-  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
 }
 /* Current-page marking (Nav.astro derives aria-current from
  * Astro.url.pathname at build time; matched on attribute presence so both
@@ -305,7 +309,20 @@ pre,
   color: inherit;
 }
 
-/* Hero (home page). */
+/* Page and section titles. Prose headings (.mctl-prose h2) and the home
+ * sections below outrank these element selectors and keep their own size. */
+main h1 {
+  font-weight: 300;
+}
+main h2 {
+  font-weight: 400;
+}
+
+/* Hero (home page). The eyebrow opens the page there, so it carries the space
+ * under the header; on /colophon/ it follows the h1 and does not. */
+main > .eyebrow:first-child {
+  padding-block-start: clamp(2.5rem, 5.6vw, 5rem);
+}
 .eyebrow {
   display: block;
   font-family: var(--font-mono);
@@ -328,6 +345,7 @@ pre,
   font-family: var(--font-display);
   font-size: var(--mctl-typography-font-size-lede);
   line-height: var(--mctl-typography-line-height-lede);
+  max-inline-size: 36rem;
   margin-block-end: var(--mctl-space-3);
 }
 .subline {
@@ -335,6 +353,7 @@ pre,
   font-size: var(--mctl-typography-font-size-body);
   line-height: var(--mctl-typography-line-height-body);
   color: var(--surface-fg-muted);
+  max-inline-size: 40rem;
   margin-block-end: var(--mctl-space-6);
 }
 
@@ -597,10 +616,9 @@ pre,
 
 /* Content links: any <a> inside <main> that carries no component class of its
  * own. The UA default (#0000EE / visited #551A8B) is 2.10:1 / 1.79:1 on the
- * dark surface; --accent measures 5.40:1 (surface-bg) and 5.19:1
- * (surface-elevated) dark, 4.81:1 and 5.11:1 light. :visited is pinned to the
- * same colour so #551A8B never renders. --accent-highlight on :hover measures
- * 8.53:1 and 8.19:1 dark, 6.30:1 and 6.70:1 light. */
+ * dark surface. All three states use --surface-fg, measured by
+ * scripts/check-contrast.mjs; :visited is pinned so #551A8B never renders, and
+ * hover is a thicker underline, not a colour. */
 main a {
   color: var(--surface-fg);
   text-decoration: underline;
@@ -725,6 +743,7 @@ main a:hover {
  * page-wide floor -- the standalone-link rule below is 24px, and the
  * header's .icon-toggle controls are a fixed 32px box -- and 24px is the
  * floor test/a11y.test.ts enforces for every selector in TARGET_SELECTORS. */
+.site-name,
 .site-nav a,
 .site-footer a {
   display: inline-flex;
@@ -823,7 +842,7 @@ table.adr-index th {
  * table.adr-index column 2) keeps its content on one line: dates, release
  * tags, GitHub references, the service name and numeric values never break
  * across lines. The title columns are left to wrap so all columns fit inside
- * --content-max without horizontal scrolling at a 1440px viewport. */
+ * --content-width without horizontal scrolling at a 1440px viewport. */
 table.cycles td:nth-child(1),
 table.cycles td:nth-child(2),
 table.cycles td:nth-child(4),

@@ -30,9 +30,9 @@ test('contentLinkProblems is empty for the committed src/styles/site.css', () =>
 
 // -- C1: report lines, previously computed and discarded --------------------
 
-test('contentLinkReport yields nine lines (three states, two surfaces in dark and light, one in print)', () => {
+test('contentLinkReport yields one line per state and surface (three surfaces in dark and light, one in print)', () => {
   const report = contentLinkReport({ siteCssText });
-  assert.equal(report.length, 3 * 2 + 3 * 2 + 3);
+  assert.equal(report.length, 3 * 3 + 3 * 3 + 3);
   for (const line of report) {
     assert.match(line, /\[(dark|light|print)\] .* = \d+\.\d\d:1 \(min 4\.5:1, text\)/);
   }
@@ -51,6 +51,17 @@ test('changing an override in site.css changes what the script measures', () => 
   const mutated = siteCssText.replace('--surface-fg: #f6f5f2;', '--surface-fg: #222428;');
   assert.notEqual(mutated, siteCssText);
   assert.ok(contentLinkProblems({ siteCssText: mutated }).length > 0);
+});
+
+test('a later override wins, in short hex too, and a value the script cannot measure is a problem', () => {
+  const after = (value: string) =>
+    siteCssText.replace('--surface-fg: #f6f5f2;', `--surface-fg: #f6f5f2;\n  --surface-fg: ${value};`);
+  assert.equal(parseSiteTokens(after('#111')).get('dark:surface-fg'), '#111111');
+  for (const value of ['#111', 'rgb(17 17 17)', 'var(--surface-bg)']) {
+    assert.ok(contentLinkProblems({ siteCssText: after(value) }).length > 0, value);
+  }
+  const laterBlock = `${siteCssText}\n:root:not([data-theme='light']) { --surface-fg: #111 }\n`;
+  assert.ok(contentLinkProblems({ siteCssText: laterBlock }).length > 0);
 });
 
 test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {

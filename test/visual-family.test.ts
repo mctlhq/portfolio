@@ -3,7 +3,7 @@
 // of the built tree when dist/ exists.
 
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -13,6 +13,20 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), 'utf8');
 const siteCss = read('src/styles/site.css');
 const css = siteCss.replace(/\/\*[\s\S]*?\*\//g, '');
 const DIST = path.join(ROOT, 'dist');
+
+// `npm run build` runs this file again after `astro build`, so the dist/ checks
+// below always run in CI. Before a build they are reported as skipped; any error
+// other than a missing file throws instead of passing for "no build".
+function isMissing(p: string): boolean {
+  try {
+    statSync(p);
+    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
+    throw error;
+  }
+}
+const skip = isMissing(path.join(DIST, 'index.html')) ? 'dist/ is absent: run npm run build first' : false;
 
 function block(selector: string): string {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -81,8 +95,21 @@ test('T3: a 930px rule moves the links to a second row and nothing hides them', 
 
 test('T4: the home page has no stats block', () => {
   assert.doesNotMatch(read('src/pages/index.astro'), /<Stat\b|class="stats"/);
-  const built = path.join(DIST, 'index.html');
-  if (existsSync(built)) assert.doesNotMatch(readFileSync(built, 'utf8'), /class="stats"/);
+});
+
+test('T4: the built home page has no stats block', { skip }, () => {
+  assert.doesNotMatch(readFileSync(path.join(DIST, 'index.html'), 'utf8'), /class="stats"/);
+});
+
+test('the hero clears the header and keeps a readable measure', () => {
+  assert.match(decl(block('main > .eyebrow:first-child'), 'padding-block-start')!, /^clamp\(2\.5rem,/);
+  assert.equal(decl(block('.thesis'), 'max-inline-size'), '36rem');
+  assert.equal(decl(block('.subline'), 'max-inline-size'), '40rem');
+});
+
+test('page and section titles use the light family weights', () => {
+  assert.equal(decl(block('main h1'), 'font-weight'), '300');
+  assert.equal(decl(block('main h2'), 'font-weight'), '400');
 });
 
 test('T5: Space Grotesk is vendored with its licence and used only for headings', () => {
@@ -96,9 +123,11 @@ test('T5: Space Grotesk is vendored with its licence and used only for headings'
   }
 });
 
-test('T7: no animation or transition, and dist/ has only mcp-app/host.js', () => {
+test('T7: no animation or transition', () => {
   assert.doesNotMatch(css, /\b(animation|transition)(-[a-z]+)?\s*:/);
-  if (!existsSync(DIST)) return;
+});
+
+test('T7: dist/ has only mcp-app/host.js', { skip }, () => {
   const js: string[] = [];
   const walk = (d: string) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
@@ -111,8 +140,7 @@ test('T7: no animation or transition, and dist/ has only mcp-app/host.js', () =>
   assert.deepEqual(js, ['mcp-app/host.js']);
 });
 
-test('T1: built pages carry no terracotta literal', () => {
-  if (!existsSync(DIST)) return;
+test('T1: built pages carry no terracotta literal', { skip }, () => {
   const walk = (d: string): string[] =>
     readdirSync(d, { withFileTypes: true }).flatMap((e) => {
       const p = path.join(d, e.name);

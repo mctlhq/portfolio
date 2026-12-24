@@ -13,13 +13,13 @@ visibility: public
 
 <div class="l en">
 
-The other public MCTL sites share an ink palette, a full-width header, Space Grotesk headings and a 1160px grid. This site kept the terracotta accent and a 768px column, so it read as a different product. It is still a personal site and must stay one.
+The other public MCTL sites share an ink palette, a full-width header, Space Grotesk headings and a wide grid. This site kept the terracotta accent and a narrow column, so it read as a different product. It is still a personal site and must stay one.
 
 </div>
 
 <div class="l ru" lang="ru">
 
-Другие публичные сайты MCTL используют общую чернильную палитру, шапку на всю ширину, заголовки Space Grotesk и сетку в 1160 пикселей. У этого сайта остались терракотовый акцент и колонка в 768 пикселей, поэтому он выглядел как другой продукт. Он по-прежнему личный сайт и должен им остаться.
+Другие публичные сайты MCTL используют общую чернильную палитру, шапку на всю ширину, заголовки Space Grotesk и широкую сетку. У этого сайта остались терракотовый акцент и узкая колонка, поэтому он выглядел как другой продукт. Он по-прежнему личный сайт и должен им остаться.
 
 </div>
 
@@ -27,13 +27,13 @@ The other public MCTL sites share an ink palette, a full-width header, Space Gro
 
 <div class="l en">
 
-Palette and type follow MCTL: the ink accent and the paper and dark surfaces are declared as overrides in `src/styles/site.css` over the vendored `@mctlhq/css` 0.5.0, and headings use Space Grotesk, vendored with its licence, with Onest as the Cyrillic fallback. The site stays personal: the header carries the owner's name as the home link, with no MCTL wordmark and no Apps menu. The shared rules are copied into `site.css` rather than loading the kit's `ecosystem.css`, which ships its own font files and component rules this site does not use. The organisation-wide numbers block leaves the home page.
+Palette and type follow MCTL: the ink accent and the paper and dark surfaces are declared as overrides in `src/styles/site.css` over the vendored `@mctlhq/css`, and headings use Space Grotesk, vendored with its licence, with Onest as the Cyrillic fallback. The site stays personal: the header carries the owner's name as the home link, with no MCTL wordmark and no Apps menu. The shared rules are copied into `site.css` rather than loading the kit's `ecosystem.css`, which ships its own font files and component rules this site does not use. The organisation-wide numbers block leaves the home page.
 
 </div>
 
 <div class="l ru" lang="ru">
 
-Палитра и шрифты следуют MCTL: чернильный акцент и бумажная и тёмная поверхности объявлены переопределениями в `src/styles/site.css` поверх vendored `@mctlhq/css` 0.5.0, а заголовки набраны Space Grotesk, встроенным вместе с лицензией, с Onest в качестве запасного шрифта для кириллицы. Сайт остаётся личным: в шапке имя владельца служит ссылкой на главную, без логотипа MCTL и без меню приложений. Общие правила скопированы в `site.css`, а не подключены через `ecosystem.css` набора, который несёт свои файлы шрифтов и правила компонентов, не нужные этому сайту. Блок общих цифр организации убран с главной страницы.
+Палитра и шрифты следуют MCTL: чернильный акцент и бумажная и тёмная поверхности объявлены переопределениями в `src/styles/site.css` поверх vendored `@mctlhq/css`, а заголовки набраны Space Grotesk, встроенным вместе с лицензией, с Onest в качестве запасного шрифта для кириллицы. Сайт остаётся личным: в шапке имя владельца служит ссылкой на главную, без логотипа MCTL и без меню приложений. Общие правила скопированы в `site.css`, а не подключены через `ecosystem.css` набора, который несёт свои файлы шрифтов и правила компонентов, не нужные этому сайту. Блок общих цифр организации убран с главной страницы.
 
 </div>
 

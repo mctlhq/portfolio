@@ -56,12 +56,12 @@ const PAIRS = [
   { fg: 'surface-fg', bg: 'surface-elevated', kind: 'text' },
   { fg: 'surface-fg-muted', bg: 'surface-bg', kind: 'text' },
   { fg: 'surface-fg-muted', bg: 'surface-elevated', kind: 'text' },
-  { fg: 'accent', bg: 'surface-bg', kind: 'focus-ring' },
-  { fg: 'accent', bg: 'surface-elevated', kind: 'focus-ring' },
+  { fg: 'accent', bg: 'surface-bg', kind: 'text' },
+  { fg: 'accent', bg: 'surface-elevated', kind: 'text' },
   { fg: 'accent-fg', bg: 'accent', kind: 'text' },
   { fg: 'surface-fg-muted', bg: 'surface-card', kind: 'text' },
   { fg: 'surface-fg', bg: 'surface-card', kind: 'text' },
-  { fg: 'accent', bg: 'surface-card', kind: 'focus-ring' },
+  { fg: 'accent', bg: 'surface-card', kind: 'text' },
   { fg: 'focus-ring', bg: 'surface-bg', kind: 'focus-ring' },
   { fg: 'focus-ring', bg: 'surface-elevated', kind: 'focus-ring' },
   { fg: 'focus-ring', bg: 'surface-card', kind: 'focus-ring' },
@@ -95,6 +95,13 @@ function contrastRatio(hex1, hex2) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** `#abc` or `#aabbcc` as six lower-case digits; `null` for anything else. */
+function normalizeHex(value) {
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(value)) return `#${[...value.slice(1)].map((c) => c + c).join('')}`.toLowerCase();
+  return null;
+}
+
 /**
  * Reads the colour overrides out of site.css text into a map keyed
  * `<theme>:<name>` (dark, light, print). A block that is absent simply
@@ -108,12 +115,15 @@ export function parseSiteTokens(siteCssText) {
   const sources = { dark: withoutPrint, light: withoutPrint, print: printBlock ? printBlock.block : '' };
   for (const theme of THEMES) {
     const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = sources[theme].match(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'm'));
-    if (!match) continue;
-    const re = /--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g;
-    let m;
-    while ((m = re.exec(match[1]))) {
-      tokens.set(`${theme}:${m[1]}`, m[2]);
+    // Later declarations win, as in the cascade. A value this script cannot
+    // measure removes the key, so the pair is reported as unresolved instead
+    // of being measured with a colour the browser no longer renders.
+    for (const [, body] of sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+      for (const [, name, raw] of body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+)(?:;|$)/g)) {
+        const hex = normalizeHex(raw.trim());
+        if (hex) tokens.set(`${theme}:${name}`, hex);
+        else tokens.delete(`${theme}:${name}`);
+      }
     }
   }
   return tokens;
@@ -219,22 +229,22 @@ export function parseContentLinkColours(siteCssText) {
  */
 function resolveHex(colour, theme, tokens) {
   if (!colour) return null;
-  if (colour.kind === 'hex') return colour.value;
+  if (colour.kind === 'hex') return normalizeHex(colour.value);
   return tokens.get(`${theme}:${colour.name.replace(/^--/, '')}`) ?? null;
 }
 
 /**
  * C1: the single code path behind both `contentLinkProblems()` and
  * `contentLinkReport()` below. Checks the content-link colours parsed out
- * of `siteCssText` against surface-bg and surface-elevated in both themes
+ * of `siteCssText` against the three surfaces in both themes
  * (normal, visited and hover, each at the 4.5:1 text minimum), and the
  * print colour -- the print override if present, otherwise the dark-theme
  * --accent, which is exactly what an unpatched browser would render --
  * against a forced white background, also at 4.5:1. Returns
  * `{ problems, report }`: `problems` are the failures (empty when every
  * check clears its minimum, the same shape `contentLinkProblems()` always
- * returned); `report` is one line per ratio actually measured -- thirteen
- * in total, on a passing run as well as a failing one, so the numbers
+ * returned); `report` is one line per ratio actually measured, on a passing
+ * run as well as a failing one, so the numbers
  * `docs/accessibility-checklist.md` quotes are traceable to a run rather
  * than to prose. `tokens` is the raw --mctl-* map parsed from mctl.css by
  * `parseTokens`.
@@ -252,8 +262,8 @@ export function contentLinkChecks({ siteCssText }) {
   ];
 
   for (const theme of THEMES) {
-    // Print paints on a forced white page; the other themes on both surfaces.
-    const backgrounds = theme === 'print' ? ['surface-bg'] : ['surface-bg', 'surface-elevated'];
+    // Print paints on a forced white page; the other themes on all three.
+    const backgrounds = theme === 'print' ? ['surface-bg'] : ['surface-bg', 'surface-elevated', 'surface-card'];
     for (const { key, label } of STATES) {
       const colour = parsed[key];
       if (!colour) {
@@ -297,11 +307,10 @@ export function contentLinkProblems({ siteCssText }) {
 }
 
 /**
- * C1: the thirteen content-link report lines (twelve state x background x
- * theme combinations plus the print pair) computed by the same code path as
- * `contentLinkProblems()` -- previously discarded, so a passing run printed
+ * C1: the content-link report lines (one per state, background and theme)
+ * computed by the same code path as `contentLinkProblems()` -- previously discarded, so a passing run printed
  * only a bare count and the specific figures
- * `docs/accessibility-checklist.md` quotes (4.81:1, 5.62:1, 3.64:1) were
+ * `docs/accessibility-checklist.md` quotes were
  * traceable only to prose, never to a CI log.
  */
 export function contentLinkReport({ siteCssText }) {
