@@ -62,6 +62,7 @@ test('short hex is read, and a token that is not one plain hex declaration is a 
     swap(`${declaration} --surface-fg:;`),
     swap(`--surface-fg: #111 !important; ${declaration}`),
     swap('--surface-fg: rgb(17 17 17);'),
+    swap(`--note: "; ${declaration}";`),
     swap(`${declaration} --surface-\\66 g: #111316;`),
     swap(`${declaration} body { margin: 0; } --surface-fg: #111316;`),
     swap('--surface-fg: var(--surface-bg);'),
@@ -102,6 +103,9 @@ test('a colour rule the script does not measure is a problem wherever it sits', 
     const inPrint = siteCssText.replace('@media print {', `@media print { ${rule}`);
     assert.ok(contentLinkProblems({ siteCssText: inPrint }).length > 0, rule);
   }
+  const darkPaper = siteCssText.replace('--surface-bg: #ffffff;', '--surface-bg: #111111;').replace('--surface-fg: #111111;', '--surface-fg: #ffffff;');
+  assert.notEqual(darkPaper, siteCssText);
+  assert.ok(contentLinkProblems({ siteCssText: darkPaper }).some((p) => p.includes('must be white')));
   const wrongScheme = siteCssText.replace('@media (prefers-color-scheme: light)', '@media (prefers-color-scheme: dark)');
   assert.notEqual(wrongScheme, siteCssText);
   assert.ok(contentLinkProblems({ siteCssText: wrongScheme }).length > 0);

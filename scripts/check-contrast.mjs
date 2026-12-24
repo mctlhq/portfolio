@@ -41,11 +41,12 @@ const FOCUS_RING_MIN_RATIO = 3;
 // and the print block `:root:root:root` inside `@media print`. Keys are
 // `<theme>:<semantic name>`, e.g. `dark:surface-bg`.
 const THEMES = ['dark', 'light', 'print'];
-const BLOCK_SELECTORS = {
+const THEME_PATHS = {
   dark: ":root:not([data-theme='light'])",
   light: ":root[data-theme='light']",
-  print: ':root:root:root',
+  print: '@media print > :root:root:root',
 };
+const LIGHT_FALLBACK_PATH = '@media (prefers-color-scheme: light) > :root:not([data-theme])';
 
 // Pairs site.css actually renders. `kind` picks the threshold: 'text' is a
 // foreground colour rendering text over a background (4.5:1); 'focus-ring'
@@ -110,24 +111,19 @@ function normalizeHex(value) {
 export function parseSiteTokens(siteCssText) {
   const css = stripComments(siteCssText);
   const tokens = new Map();
-  const printBlock = extractAtRuleBlock(css, '@media print');
-  const withoutPrint = printBlock ? css.slice(0, printBlock.start) + css.slice(printBlock.end) : css;
-  const sources = { dark: withoutPrint, light: withoutPrint, print: printBlock ? printBlock.block : '' };
+  // An escape can spell a token name differently, so nothing is measured.
+  if (css.includes('\\')) return tokens;
+  const { declarations } = parseCss(css);
   for (const theme of THEMES) {
-    const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const blocks = sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'));
-    const body = [...blocks].map((m) => m[1]).join(';');
-    // A nested rule ends the match early and a CSS escape can spell a token
-    // name differently, so nothing in that theme is measured.
-    if (/[{\\]/.test(body)) continue;
     // This script does not model the cascade: a token counts only when it is
     // declared exactly once per theme, as a plain hex colour. A duplicate, an
     // empty value, `!important` or any other syntax leaves it unresolved, and
     // an unresolved pair fails the check.
     const values = new Map();
-    for (const [, name, raw] of body.matchAll(/--([a-z0-9-]+)\s*:([^;]*)/gi)) {
-      const key = `${theme}:${name}`;
-      values.set(key, [...(values.get(key) ?? []), raw.trim()]);
+    for (const { path, property, value } of declarations) {
+      if (path.join(' > ') !== THEME_PATHS[theme] || !property.startsWith('--')) continue;
+      const key = `${theme}:${property.slice(2)}`;
+      values.set(key, [...(values.get(key) ?? []), value]);
     }
     for (const [key, found] of values) {
       const hex = found.length === 1 ? normalizeHex(found[0]) : null;
@@ -137,7 +133,6 @@ export function parseSiteTokens(siteCssText) {
   return tokens;
 }
 
-const LIGHT_FALLBACK_SELECTOR = ':root:not([data-theme])';
 const MEASURED_TOKENS = new Set(PAIRS.flatMap(({ fg, bg }) => [fg, bg]));
 
 // Every background the stylesheet paints. All but `.cta-primary` are surfaces
@@ -194,14 +189,7 @@ export function structureProblems(siteCssText) {
     problems.push('check-contrast: src/styles/site.css must have exactly one print block, a top-level "@media print"');
   }
 
-  const themeBlocks = new Map(
-    [
-      BLOCK_SELECTORS.dark,
-      BLOCK_SELECTORS.light,
-      `@media print > ${BLOCK_SELECTORS.print}`,
-      `@media (prefers-color-scheme: light) > ${LIGHT_FALLBACK_SELECTOR}`,
-    ].map((where) => [where, []]),
-  );
+  const themeBlocks = new Map([...Object.values(THEME_PATHS), LIGHT_FALLBACK_PATH].map((where) => [where, []]));
   for (const { path, property, value } of declarations) {
     const where = path.join(' > ');
     if (path.length === 0) {
@@ -216,8 +204,12 @@ export function structureProblems(siteCssText) {
       if (problem) problems.push(problem);
     }
   }
-  const [, light, , fallback] = [...themeBlocks.values()].map((list) => list.sort().join(';'));
-  if (light !== fallback) {
+  // Browsers print on white paper whatever the token says.
+  if (parseSiteTokens(siteCssText).get('print:surface-bg') !== '#ffffff') {
+    problems.push('check-contrast: the print background token must be white');
+  }
+  const sorted = (where) => themeBlocks.get(where).sort().join(';');
+  if (sorted(THEME_PATHS.light) !== sorted(LIGHT_FALLBACK_PATH)) {
     problems.push('check-contrast: the no-JavaScript light block differs from the light theme');
   }
   return problems;
@@ -270,32 +262,6 @@ function isExempt(theme, fg, bg) {
   return EXEMPTIONS.some((e) => e.theme === theme && e.fg === fg && e.bg === bg);
 }
 
-/**
- * Extracts the body of a top-level `@media <query> { ... }` block (one level
- * of brace nesting inside is expected and handled -- site.css's print block
- * contains a `:root { ... }` rule). Returns `null` if the at-rule is not
- * found. Used to isolate `@media print` so the ordinary `main a` rules are
- * parsed from the rest of the file, and so the print `--accent` override is
- * parsed only from inside it.
- */
-function extractAtRuleBlock(css, atRuleNeedle) {
-  const start = css.indexOf(atRuleNeedle);
-  if (start === -1) return null;
-  const openBrace = css.indexOf('{', start);
-  if (openBrace === -1) return null;
-  let depth = 0;
-  for (let i = openBrace; i < css.length; i += 1) {
-    if (css[i] === '{') depth += 1;
-    else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return { block: css.slice(openBrace + 1, i), start, end: i + 1 };
-      }
-    }
-  }
-  return null;
-}
-
 function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
 }
@@ -322,35 +288,21 @@ function classifyColorValue(raw) {
 }
 
 /**
- * Parses the four colours issue #55 (Q2') cares about out of the raw
- * `src/styles/site.css` text: the `color` declared by `main a`,
- * `main a:visited:not(:hover)` and `main a:hover` (searched outside
- * `@media print`), and the `--accent` custom property declared inside the
- * `@media print` block's `:root` rule, if any. Each of `normal`, `visited`,
- * `hover` and `print` is `{ kind: 'var', name }`, `{ kind: 'hex', value }`,
- * or `null` when the rule/declaration is absent.
+ * Parses the content-link colours out of the raw `src/styles/site.css` text:
+ * the `color` declared by the top-level rules `main a`,
+ * `main a:visited:not(:hover)` and `main a:hover`. Each of `normal`, `visited`
+ * and `hover` is `{ kind: 'var', name }`, `{ kind: 'hex', value }`, or `null`
+ * when the declaration is absent, repeated or unreadable.
  */
 export function parseContentLinkColours(siteCssText) {
-  const withoutComments = stripComments(siteCssText);
-  const printBlock = extractAtRuleBlock(withoutComments, '@media print');
-  const withoutPrint = printBlock
-    ? withoutComments.slice(0, printBlock.start) + withoutComments.slice(printBlock.end)
-    : withoutComments;
-
-  function findRuleColor(css, selector) {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'm');
-    const match = css.match(re);
-    if (!match) return null;
-    const body = match[1];
-    const colorMatch = body.match(/(?:^|;)\s*color:\s*([^;]+);/);
-    if (!colorMatch) return null;
-    return classifyColorValue(colorMatch[1]);
-  }
-
-  const normal = findRuleColor(withoutPrint, 'main a');
-  const visited = findRuleColor(withoutPrint, 'main a:visited:not(:hover)');
-  const hover = findRuleColor(withoutPrint, 'main a:hover');
+  const { declarations } = parseCss(stripComments(siteCssText));
+  const ruleColour = (selector) => {
+    const found = declarations.filter(({ path, property }) => path.join(' > ') === selector && property === 'color');
+    return found.length === 1 ? classifyColorValue(found[0].value) : null;
+  };
+  const normal = ruleColour('main a');
+  const visited = ruleColour('main a:visited:not(:hover)');
+  const hover = ruleColour('main a:hover');
 
   return { normal, visited, hover };
 }
