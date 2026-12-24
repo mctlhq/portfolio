@@ -258,14 +258,14 @@ function collectFamilyWeightPairs(
   return { pairs, blindWeights };
 }
 
-test('the generated fonts.css declares exactly the three vendored families, Instrument Serif among them', () => {
+test('the generated fonts.css declares exactly the four vendored families, Space Grotesk and Instrument Serif among them', () => {
   const families = new Set(collectFaceRules(fontsCss).map((r) => r.family));
-  assert.deepEqual([...families].sort(), ['Instrument Serif', 'JetBrains Mono', 'Onest'].sort());
+  assert.deepEqual([...families].sort(), ['Instrument Serif', 'JetBrains Mono', 'Onest', 'Space Grotesk'].sort());
 });
 
-test('the generated fonts.css declares exactly 28 @font-face rules (Onest 400/500/600/700 x4 subsets, JetBrains Mono 400/500 x4 subsets, Instrument Serif 400 normal+italic x2 subsets)', () => {
+test('the generated fonts.css declares exactly 34 @font-face rules (Onest 400/500/600/700 x4 subsets, JetBrains Mono 400/500 x4 subsets, Instrument Serif 400 normal+italic x2 subsets, Space Grotesk 300/400/500 x2 subsets)', () => {
   const rules = collectFaceRules(fontsCss);
-  assert.equal(rules.length, 28);
+  assert.equal(rules.length, 34);
 });
 
 test('every numeric font-weight reachable from site.css and the vendored mctl/global/prose CSS has a matching @font-face weight in the generated fonts.css, per family declared reachable', () => {
@@ -366,7 +366,7 @@ test('A2b control: a rule declaring font-weight with no font-family in its own b
   assert.ok(blindWeights.has(700));
 });
 
-test('public/assets/fonts/ contains exactly the 28 vendored woff2 files, with the pruned weights (Onest 300, JetBrains Mono 600 and 700) absent from disk', () => {
+test('public/assets/fonts/ contains exactly the 34 vendored woff2 files, with the pruned weights (Onest 300, JetBrains Mono 600 and 700) absent from disk', () => {
   // The two tests above only look at fonts.css's own content, so a stale or
   // partially-reverted FAMILIES table that still emits the old 40-face CSS
   // (or that leaves an orphaned file the pruned CSS no longer references)
@@ -375,8 +375,8 @@ test('public/assets/fonts/ contains exactly the 28 vendored woff2 files, with th
   const woff2Files = readdirSync(fontsDir).filter((f) => f.endsWith('.woff2'));
   assert.equal(
     woff2Files.length,
-    28,
-    `expected exactly 28 vendored woff2 files, found ${woff2Files.length}: ${woff2Files.join(', ')}`,
+    34,
+    `expected exactly 34 vendored woff2 files, found ${woff2Files.length}: ${woff2Files.join(', ')}`,
   );
   const prunedPatterns = [
     /^onest-[a-z-]+-300-normal\./,

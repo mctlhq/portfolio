@@ -173,6 +173,17 @@ const FAMILIES = [
     hasCyrillic: true,
     sha256: '1bbea47d1387406da5b6ccc4184cc61eae6851cc0db5c1d9bbd088ea9daa0b4a',
   },
+  {
+    pkgName: '@fontsource/space-grotesk',
+    version: '5.3.1',
+    slug: 'space-grotesk',
+    family: 'Space Grotesk',
+    weights: [300, 400, 500],
+    styles: ['normal'],
+    subsets: ['latin', 'latin-ext'],
+    hasCyrillic: false,
+    sha256: 'cab71672fbb5e5f302ef12092f6240baa18377330d7ad7b948fc5072cc99b862',
+  },
 ];
 
 /** A downloaded artifact fails content validation (bad version, missing

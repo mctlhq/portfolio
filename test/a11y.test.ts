@@ -22,6 +22,7 @@ test('site.css keeps a :focus-visible outline rule', () => {
 });
 
 const TARGET_SELECTORS = [
+  '.site-name',
   '.site-nav a',
   '.icon-toggle',
   '.site-footer a',

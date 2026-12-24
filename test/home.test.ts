@@ -14,19 +14,10 @@ const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SOURCE_PATH = fileURLToPath(new URL('../src/pages/index.astro', import.meta.url));
 const source = readFileSync(SOURCE_PATH, 'utf8');
 
-test('index.astro imports the metrics data file', () => {
-  assert.match(source, /import\s+raw\s+from\s+['"]\.\.\/data\/metrics\.json['"]/);
-});
-
-test('every value= prop on a <Stat tag is an expression rooted at metrics.sources.', () => {
-  const statTagRe = /<Stat\b[^>]*>/g;
-  const statTags = source.match(statTagRe) ?? [];
-  assert.equal(statTags.length, 4, 'expected exactly four <Stat occurrences');
-  for (const tag of statTags) {
-    const valueMatch = tag.match(/value=\{([^}]+)\}/);
-    assert.ok(valueMatch, `<Stat tag has no value= prop: ${tag}`);
-    assert.match(valueMatch[1].trim(), /^metrics\.sources\./);
-  }
+test('index.astro no longer renders the org-wide numbers block (Q42)', () => {
+  assert.doesNotMatch(source, /<Stat\b/);
+  assert.doesNotMatch(source, /metrics/);
+  assert.doesNotMatch(source, /stat-caption|stat-attribution|statCaptionPrefix|statAttribution/);
 });
 
 test('stripping heading tag names leaves the rendered markup with no digit', () => {
@@ -181,8 +172,15 @@ assert.ok(fontFamilyMatch, '.hero-name has no font-family declaration');
 const resolvedStack = resolveVarChain(fontFamilyMatch[1], customProperties);
 const firstFamily = resolvedStack.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
 
-test('.hero-name font-family resolves (through the mctl.css var chain) to a stack whose first family is Onest', () => {
-  assert.equal(firstFamily, 'Onest');
+test('.hero-name font-family resolves (through --font-heading) to Space Grotesk with Onest as the Cyrillic fallback', () => {
+  assert.equal(firstFamily, 'Space Grotesk');
+  assert.match(resolvedStack, /Space Grotesk['"]?,\s*Onest\b/);
+});
+
+test('--font-display is unchanged and still starts with Onest, so body text is not Space Grotesk', () => {
+  const display = resolveVarChain('var(--font-display)', customProperties);
+  assert.equal(display.split(',')[0].trim().replace(/^['"]|['"]$/g, ''), 'Onest');
+  assert.doesNotMatch(display, /Space Grotesk/);
 });
 
 test('.hero-name references neither Instrument Serif nor --font-editorial', () => {
@@ -453,16 +451,14 @@ test('the old loyalty host appears on no built page', async () => {
 // a future deletion of that declaration would make this assertion fail
 // rather than silently resolve through to whatever mctl.css says instead.
 test('the resolved --font-display stack came from site.css, not mctl.css: it contains Onest Fallback', () => {
-  assert.match(resolvedStack, /Onest Fallback/);
+  assert.match(resolveVarChain('var(--font-display)', customProperties), /Onest Fallback/);
   assert.equal(customProperties.get('--font-display'), parseCustomProperties(siteCss).get('--font-display'));
 });
 
-test('Q31: the home stats block renders the attribution after the snapshot caption, and no availability copy', async () => {
+test('Q42: dist/index.html carries no stats block, caption or attribution, and no availability copy', async () => {
   const { indexHtml } = await builtTree();
-  assert.equal(indexHtml.split('class="stat-attribution"').length - 1, 1);
-  assert.ok(hasEnSpan(indexHtml, ui.statAttribution.en));
-  assert.ok(hasRuSpan(indexHtml, ui.statAttribution.ru));
-  assert.match(indexHtml, /class="stat-caption">[\s\S]*?<\/p>\s*<p class="stat-attribution"/);
+  assert.doesNotMatch(indexHtml, /class="stats"/);
+  assert.doesNotMatch(indexHtml, /stat-caption|stat-attribution/);
   for (const phrase of ['open to work', 'available for', 'consulting', 'открыт к работе', 'консалтинг']) {
     assert.ok(!indexHtml.includes(phrase), phrase);
   }
