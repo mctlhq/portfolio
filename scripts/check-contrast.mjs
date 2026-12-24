@@ -140,12 +140,37 @@ export function parseSiteTokens(siteCssText) {
 const LIGHT_FALLBACK_SELECTOR = ':root:not([data-theme])';
 const MEASURED_TOKENS = new Set(PAIRS.flatMap(({ fg, bg }) => [fg, bg]));
 
+// Every background the stylesheet paints. All but `.cta-primary` are surfaces
+// that PAIRS measures each text colour against; a new one belongs here only
+// once its pairs are measured.
+const BACKGROUNDS = new Set([
+  '.skip-link:focus|background|var(--surface-elevated)',
+  '.icon-toggle|background|var(--surface-card)',
+  '.icon-toggle:hover|background|var(--surface-elevated)',
+  '.cta-primary|background-color|var(--accent)',
+  '.chip|background|var(--surface-elevated)',
+  '.table-scroll::after|background-image|linear-gradient(to left, var(--surface-bg), transparent)',
+]);
+// Text colours measured on every surface, so safe on any selector.
+const TEXT_COLOURS = new Set(['var(--surface-fg)', 'var(--surface-fg-muted)', 'var(--accent)', 'inherit']);
+const PAINT = /^(color|background(-[a-z-]+)?|opacity|filter|backdrop-filter|mix-blend-mode|text-shadow|all|-webkit-text-[a-z-]+)$/;
+
+function paintProblem(selector, property, value) {
+  if (!PAINT.test(property)) return null;
+  const where = `check-contrast: "${selector}" sets ${property}: ${value}, which is not measured`;
+  if (property !== 'color') return BACKGROUNDS.has(`${selector}|${property}|${value}`) ? null : where;
+  // `.cta-primary` is the one accent-filled element: accent-fg there, nowhere else.
+  const expected = selector.startsWith('.cta-primary') ? value === 'var(--accent-fg)' : TEXT_COLOURS.has(value);
+  return expected ? null : where;
+}
+
 /**
  * The ratios are only true for the shape of site.css this script reads, so
  * anything outside that shape is a problem in itself, wherever it sits in the
  * file: a measured token declared outside the known theme blocks, a second
- * print block, a text colour set for print, a CSS escape, or a no-JavaScript
- * light block that differs from the light theme.
+ * print block, a text colour set for print, a background or text colour not
+ * listed above, a CSS escape, or a no-JavaScript light block that differs from
+ * the light theme.
  */
 export function structureProblems(siteCssText) {
   const css = stripComments(siteCssText);
@@ -160,11 +185,18 @@ export function structureProblems(siteCssText) {
   }
   const seen = new Map();
   for (const [, prelude, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const selector = prelude.split(';').pop().trim().replace(/\s+/g, ' ');
+    for (const declaration of body.split(';')) {
+      const colon = declaration.indexOf(':');
+      if (colon === -1) continue;
+      const value = declaration.slice(colon + 1).trim().replace(/\s+/g, ' ');
+      const problem = paintProblem(selector, declaration.slice(0, colon).trim().toLowerCase(), value);
+      if (problem) problems.push(problem);
+    }
     const declared = [...body.matchAll(/--([a-z0-9-]+)\s*:([^;]*)/gi)]
       .filter(([, name]) => MEASURED_TOKENS.has(name))
       .map(([, name, raw]) => `${name}:${raw.trim()}`);
     if (declared.length === 0) continue;
-    const selector = prelude.split(';').pop().trim();
     seen.set(selector, [...(seen.get(selector) ?? []), declared.sort().join(';')]);
   }
   const known = [...Object.values(BLOCK_SELECTORS), LIGHT_FALLBACK_SELECTOR];

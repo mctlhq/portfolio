@@ -80,11 +80,18 @@ test('a colour rule the script does not measure is a problem wherever it sits', 
     'main a { --accent: #111316; }',
     '@media print { main a { color: #fff; } }',
     '@media screen, print { main a { color: #fff; } }',
+    'main a { background-color: #111111; }',
+    'main { background: var(--accent) }',
+    'main p { opacity: 0.4; }',
+    'main p { color: var(--accent-fg); }',
+    '.cta-primary:active { color: var(--surface-fg); }',
   ]) {
     assert.ok(contentLinkProblems({ siteCssText: `${siteCssText}\n${extra}\n` }).length > 0, extra);
   }
-  const inPrint = siteCssText.replace('@media print {', '@media print { main a { color: #fff; }');
-  assert.ok(contentLinkProblems({ siteCssText: inPrint }).length > 0);
+  for (const rule of ['main a { color: #fff; }', 'main a { background-color: #111111; }']) {
+    const inPrint = siteCssText.replace('@media print {', `@media print { ${rule}`);
+    assert.ok(contentLinkProblems({ siteCssText: inPrint }).length > 0, rule);
+  }
 });
 
 test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {
