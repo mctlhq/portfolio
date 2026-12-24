@@ -139,6 +139,8 @@ test('T7: dist/ has only mcp-app/host.js', { skip }, () => {
   };
   walk(DIST);
   assert.deepEqual(js, ['mcp-app/host.js']);
+  const host = statSync(path.join(DIST, 'mcp-app/host.js')); // follows links, throws on a dangling one
+  assert.ok(host.isFile() && host.size > 0, 'mcp-app/host.js must be a non-empty file');
 });
 
 test('T1: built pages carry no terracotta literal', { skip }, () => {

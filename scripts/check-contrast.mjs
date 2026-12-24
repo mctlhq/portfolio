@@ -115,18 +115,20 @@ export function parseSiteTokens(siteCssText) {
   const sources = { dark: withoutPrint, light: withoutPrint, print: printBlock ? printBlock.block : '' };
   for (const theme of THEMES) {
     const escaped = BLOCK_SELECTORS[theme].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // Later declarations win, as in the cascade. A value this script cannot
-    // measure removes the key, so the pair is reported as unresolved instead
-    // of being measured with a colour the browser no longer renders. So does
-    // `!important`, for good: a later plain declaration would not beat it.
-    const important = new Set();
-    for (const [, body] of sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
-      for (const [, name, raw] of body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+)(?:;|$)/g)) {
-        if (/!\s*important/i.test(raw)) important.add(name);
-        const hex = important.has(name) ? null : normalizeHex(raw.trim());
-        if (hex) tokens.set(`${theme}:${name}`, hex);
-        else tokens.delete(`${theme}:${name}`);
-      }
+    const blocks = sources[theme].matchAll(new RegExp(`(?<=^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'));
+    const body = [...blocks].map((m) => m[1]).join(';');
+    // This script does not model the cascade: a token counts only when it is
+    // declared exactly once per theme, as a plain hex colour. A duplicate, an
+    // empty value, `!important` or any other syntax leaves it unresolved, and
+    // an unresolved pair fails the check.
+    const values = new Map();
+    for (const [, name, raw] of body.matchAll(/--([a-z0-9-]+)\s*:([^;]*)/gi)) {
+      const key = `${theme}:${name}`;
+      values.set(key, [...(values.get(key) ?? []), raw.trim()]);
+    }
+    for (const [key, found] of values) {
+      const hex = found.length === 1 ? normalizeHex(found[0]) : null;
+      if (hex) tokens.set(key, hex);
     }
   }
   return tokens;

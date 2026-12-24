@@ -53,17 +53,22 @@ test('changing an override in site.css changes what the script measures', () => 
   assert.ok(contentLinkProblems({ siteCssText: mutated }).length > 0);
 });
 
-test('a later override wins, in short hex too, and a value the script cannot measure is a problem', () => {
-  const after = (value: string) =>
-    siteCssText.replace('--surface-fg: #f6f5f2;', `--surface-fg: #f6f5f2;\n  --surface-fg: ${value};`);
-  assert.equal(parseSiteTokens(after('#111')).get('dark:surface-fg'), '#111111');
-  for (const value of ['#111', 'rgb(17 17 17)', 'var(--surface-bg)']) {
-    assert.ok(contentLinkProblems({ siteCssText: after(value) }).length > 0, value);
+test('short hex is read, and a token that is not one plain hex declaration is a problem', () => {
+  const declaration = '--surface-fg: #f6f5f2;';
+  const swap = (text: string) => siteCssText.replace(declaration, text);
+  assert.equal(parseSiteTokens(swap('--surface-fg: #fff;')).get('dark:surface-fg'), '#ffffff');
+  const unmeasurable = [
+    swap(`${declaration} --surface-fg: #111;`),
+    swap(`${declaration} --surface-fg:;`),
+    swap(`--surface-fg: #111 !important; ${declaration}`),
+    swap('--surface-fg: rgb(17 17 17);'),
+    swap('--surface-fg: var(--surface-bg);'),
+    `${siteCssText}\n:root:not([data-theme='light']) { --surface-fg: #111 }\n`,
+  ];
+  for (const css of unmeasurable) {
+    assert.equal(parseSiteTokens(css).get('dark:surface-fg'), undefined);
+    assert.ok(contentLinkProblems({ siteCssText: css }).length > 0);
   }
-  const important = siteCssText.replace('--surface-fg: #f6f5f2;', '--surface-fg: #111 !important;\n  --surface-fg: #f6f5f2;');
-  assert.ok(contentLinkProblems({ siteCssText: important }).length > 0);
-  const laterBlock = `${siteCssText}\n:root:not([data-theme='light']) { --surface-fg: #111 }\n`;
-  assert.ok(contentLinkProblems({ siteCssText: laterBlock }).length > 0);
 });
 
 test('parseContentLinkColours resolves the committed normal/visited/hover colours', () => {
