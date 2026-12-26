@@ -24,7 +24,7 @@ RUN node scripts/csp-hash.mjs --frame > /app/csp-frame.txt \
 # root filesystem (base-service step-2 defaults). The numeric USER lets the
 # kubelet verify runAsNonRoot. The CSP substitution happens in the builder
 # stage so this stage needs no file writes as root.
-FROM nginx/nginx-unprivileged:1.31.9-alpine@sha256:60214a103e6f38e953ff957f34b1f2e97a9db801ab2df3821da955d0fe6cadd6
+FROM nginx/nginx-unprivileged:1.31.10-alpine@sha256:0b6e0a5899ea3f5f9cb08ffa346501ffce05bc2e7b88f45e1289386667eaaf97
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/security-headers.rendered.conf /etc/nginx/security-headers.conf
 COPY --from=builder /app/security-headers-mcp-frame.rendered.conf /etc/nginx/security-headers-mcp-frame.conf
