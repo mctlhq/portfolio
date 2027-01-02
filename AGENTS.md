@@ -135,10 +135,13 @@ a higher number, unless the owner says otherwise for that issue.
 ## Journal and ADRs
 
 - `src/content/journal/YYYY-MM-DD-<slug>.md`: one entry per DevLoop cycle
-  with `issue`, `proposal_slug`, `pr`, `release`, the five timestamps
-  (`issue_opened_at`, `proposal_approved_at`, `merged_at`, `released_at`,
-  `deployed_at`) and `interventions: [{what, why, at}]`. Lead time and the
-  number of interventions are computed at build time, never written by hand.
+  with `status`, `issue`, `proposal_slug`, `issue_opened_at` and
+  `interventions: [{what, why, at}]`. A `complete` entry also has `pr`,
+  `release`, `merged_at` and `released_at`. `proposal_approved_at` and
+  `deployed_at` are optional: record them only from evidence, and do not
+  hold a closure for them. `docs/journal.md` describes the lifecycle. Lead
+  time and the number of interventions are computed at build time, never
+  written by hand.
 - `visibility: public | private`. Only `public` entries render. Nothing that
   names credentials, internal hostnames beyond the platform's public ones,
   or third parties goes into a `public` entry.
