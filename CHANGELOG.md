@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.80](https://github.com/mctlhq/portfolio/compare/0.1.79...0.1.80) (2027-01-02)
+
+
+### Bug Fixes
+
+* **journal:** close cycle 323 ([4d36510](https://github.com/mctlhq/portfolio/commit/4d36510ae32501a3b9b11dd1589587d96df90645))
+* **journal:** close cycle 323 ([2a578f7](https://github.com/mctlhq/portfolio/commit/2a578f7f396dd2b54163cd79c2370f09020b3832))
+
 ## [0.1.79](https://github.com/mctlhq/portfolio/compare/0.1.78...0.1.79) (2027-01-02)
 
 
