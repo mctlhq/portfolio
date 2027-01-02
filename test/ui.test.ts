@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ui, stackChipUntranslated } from '../src/i18n/ui.ts';
 
 /**
@@ -220,7 +222,7 @@ test('capabilityItems carries its exact three { term, body } entries per languag
     },
     {
       term: 'Agentic delivery systems',
-      body: 'Role-specific agents that turn an issue into a proposal, an approved proposal into a pull request, and a clean review into a merge — with explicit human gates before implementation and before merge. Remote MCP servers in production: OAuth 2.1 with PKCE, tenant-scoped RBAC, durable workflow execution and tamper-evident audit logs.',
+      body: 'Role-specific agents that turn an issue into a proposal, an approved proposal into a pull request, and a clean review into a merge — with human approval before implementation and an automated review gate before merge. Remote MCP servers in production: OAuth 2.1 with PKCE, tenant-scoped RBAC, durable workflow execution and tamper-evident audit logs.',
     },
     {
       term: 'Backend under load',
@@ -234,7 +236,7 @@ test('capabilityItems carries its exact three { term, body } entries per languag
     },
     {
       term: 'Агентские системы доставки',
-      body: 'Ролевые агенты, которые превращают issue в предложение, одобренное предложение — в pull request, а чистое ревью — в мерж, с явными человеческими контрольными точками перед реализацией и перед мержем. Удалённые MCP-серверы в проде: OAuth 2.1 с PKCE, RBAC в границах тенанта, устойчивое выполнение воркфлоу и журнал аудита с защитой от подмены.',
+      body: 'Ролевые агенты, которые превращают issue в предложение, одобренное предложение — в pull request, а чистое ревью — в мерж, с одобрением человека перед реализацией и автоматическим ревью перед мержем. Удалённые MCP-серверы в проде: OAuth 2.1 с PKCE, RBAC в границах тенанта, устойчивое выполнение воркфлоу и журнал аудита с защитой от подмены.',
     },
     {
       term: 'Бэкенд под нагрузкой',
@@ -342,4 +344,36 @@ test('Q40: no run or stack item names the decommissioned object store', () => {
   for (const items of [ui.detailsRunItems.en, ui.detailsRunItems.ru, ui.detailsStackItems.en, ui.detailsStackItems.ru]) {
     for (const item of items) assert.ok(!/minio/i.test(item), item);
   }
+});
+
+test('Q43: retired phrasings are absent from src/', () => {
+  const forbidden = [
+    'Services in production',
+    'Сервисов в проде',
+    'explicit human gates before implementation and before merge',
+    'явными человеческими контрольными точками перед реализацией и перед мержем',
+    'Every pull request passes an automated reviewer',
+    'Каждый pull request проходит автоматического ревьюера',
+  ];
+  const walk = (d: string): string[] =>
+    readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)],
+    );
+  for (const f of walk('src')) {
+    if (/\.(png|jpe?g|webp|woff2?|ico|pdf)$/.test(f)) continue;
+    const text = readFileSync(f, 'utf8');
+    for (const s of forbidden) assert.equal(text.includes(s), false, `${f}: ${s}`);
+  }
+});
+
+test('Q43: corrected copy is exact', () => {
+  assert.deepEqual(ui.statServices, { en: 'Deployed services', ru: 'Развёрнутых сервисов' });
+  assert.equal(
+    ui.detailsGatesItems.en[2],
+    'Code changes go through an automated reviewer before merge; unresolved high-severity findings block the merge.',
+  );
+  assert.equal(
+    ui.detailsGatesItems.ru[2],
+    'Изменения кода перед мержем проходят автоматическое ревью; незакрытые находки высокой серьёзности блокируют мерж.',
+  );
 });
