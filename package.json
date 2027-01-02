@@ -21,7 +21,7 @@
     "@astrojs/check": "^0.9.12",
     "@astrojs/sitemap": "^3.7.7",
     "@cfworker/json-schema": "4.1.8",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@resvg/resvg-wasm": "^2.6.2",
     "pdfkit": "0.21.0",
     "typescript": "^6.0.3",
