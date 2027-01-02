@@ -99,7 +99,7 @@ export const ui = {
   statRepositories: { en: 'Repositories', ru: 'Репозитории' },
   statCommits: { en: 'Commits', ru: 'Коммиты' },
   statReleases: { en: 'Releases', ru: 'Релизы' },
-  statServices: { en: 'Services in production', ru: 'Сервисов в проде' },
+  statServices: { en: 'Deployed services', ru: 'Развёрнутых сервисов' },
   statCaptionPrefix: { en: 'Snapshot', ru: 'Снимок' },
   // statAttribution (Q31, issue #251): the organisation-wide numbers are not
   // a personal count; rendered after the snapshot caption.
@@ -146,7 +146,7 @@ export const ui = {
       },
       {
         term: 'Agentic delivery systems',
-        body: 'Role-specific agents that turn an issue into a proposal, an approved proposal into a pull request, and a clean review into a merge — with explicit human gates before implementation and before merge. Remote MCP servers in production: OAuth 2.1 with PKCE, tenant-scoped RBAC, durable workflow execution and tamper-evident audit logs.',
+        body: 'Role-specific agents that turn an issue into a proposal, an approved proposal into a pull request, and a clean review into a merge — with human approval before implementation and an automated review gate before merge. Remote MCP servers in production: OAuth 2.1 with PKCE, tenant-scoped RBAC, durable workflow execution and tamper-evident audit logs.',
       },
       {
         term: 'Backend under load',
@@ -160,7 +160,7 @@ export const ui = {
       },
       {
         term: 'Агентские системы доставки',
-        body: 'Ролевые агенты, которые превращают issue в предложение, одобренное предложение — в pull request, а чистое ревью — в мерж, с явными человеческими контрольными точками перед реализацией и перед мержем. Удалённые MCP-серверы в проде: OAuth 2.1 с PKCE, RBAC в границах тенанта, устойчивое выполнение воркфлоу и журнал аудита с защитой от подмены.',
+        body: 'Ролевые агенты, которые превращают issue в предложение, одобренное предложение — в pull request, а чистое ревью — в мерж, с одобрением человека перед реализацией и автоматическим ревью перед мержем. Удалённые MCP-серверы в проде: OAuth 2.1 с PKCE, RBAC в границах тенанта, устойчивое выполнение воркфлоу и журнал аудита с защитой от подмены.',
       },
       {
         term: 'Бэкенд под нагрузкой',
@@ -323,13 +323,13 @@ export const ui = {
     en: [
       'The implementer never reads the issue; it reads only the approved proposal, so a proposal must contain every acceptance criterion before approval.',
       'Approval is a durable signal into the workflow, not an edit of a file.',
-      'Every pull request passes an automated reviewer; unresolved high-severity findings block the merge.',
+      'Code changes go through an automated reviewer before merge; unresolved high-severity findings block the merge.',
       'The main branch accepts merge commits only, requires a review, and has no administrator bypass.',
     ],
     ru: [
       'Имплементер никогда не читает issue; он читает только одобренное предложение, поэтому предложение должно содержать каждый критерий приёмки до одобрения.',
       'Одобрение — это устойчивый сигнал в воркфлоу, а не правка файла.',
-      'Каждый pull request проходит автоматического ревьюера; незакрытые находки высокой серьёзности блокируют мерж.',
+      'Изменения кода перед мержем проходят автоматическое ревью; незакрытые находки высокой серьёзности блокируют мерж.',
       'Ветка main принимает только merge-коммиты, требует ревью и не имеет обхода для администратора.',
     ],
   },
