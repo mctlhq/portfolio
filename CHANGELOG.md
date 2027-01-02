@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.79](https://github.com/mctlhq/portfolio/compare/0.1.78...0.1.79) (2027-01-02)
+
+
+### Features
+
+* **agents:** issue-323-q43-three-claims-on-the-site-match-what ([b82207c](https://github.com/mctlhq/portfolio/commit/b82207c876bea268321c473c3496ca11ee707c70))
+* **agents:** issue-323-q43-three-claims-on-the-site-match-what ([fbe86cc](https://github.com/mctlhq/portfolio/commit/fbe86ccae57a716033b62ad8e62e1c4bd4fca7b8))
+
+
+### Bug Fixes
+
+* **journal:** close cycle 294 ([c6116f6](https://github.com/mctlhq/portfolio/commit/c6116f6141b995eee35b90732021faf781ea4f30))
+
+
+### Documentation
+
+* **agents:** match the journal fields to docs/journal.md ([c3ad831](https://github.com/mctlhq/portfolio/commit/c3ad83170960c94263fb93c9abc0764da5992724))
+* **agents:** match the journal fields to docs/journal.md ([2fd74a5](https://github.com/mctlhq/portfolio/commit/2fd74a589b263bcbdcb76efa5751f9e7e7e01fbe))
+
 ## [0.1.78](https://github.com/mctlhq/portfolio/compare/0.1.77...0.1.78) (2026-12-24)
 
 
