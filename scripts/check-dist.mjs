@@ -443,7 +443,7 @@ function countDetailsOpen(html) {
 }
 
 /**
- * Returns the { href, value } that the .site-nav anchor for the current page
+ * Returns the { href, value } that the .site-header anchor for the current page
  * must carry, or null when no anchor should carry aria-current at all (the
  * 404 page). Mirrors the current(href) derivation in
  * src/components/Nav.astro: an exact path match gets 'page'; a
@@ -468,7 +468,7 @@ function expectedNavCurrent(rel) {
  * Checks issue #49 (Q5) navigation-state invariants against one built page:
  * the hoisted <main id="main" tabindex="-1">, a #main skip link before the
  * first <nav, that exactly the anchor expectedNavCurrent() names (and no
- * other) carries aria-current inside .site-nav, with the exact value it
+ * other) carries aria-current inside .site-header, with the exact value it
  * names (zero anchors on the 404 page), and no aria-label value mixing a
  * Latin and a Cyrillic letter -- with one named exemption for the
  * .table-scroll region on dist/colophon/index.html, which this cycle does
@@ -489,18 +489,18 @@ function checkNavigationState(html, rel) {
     problems.push(`check-dist: ${rel} skip link (href="#main") does not occur before the first <nav`);
   }
 
-  const siteNavMatch = html.match(/<nav\s+class="site-nav"[^>]*>[\s\S]*?<\/nav>/);
-  if (!siteNavMatch) {
-    problems.push(`check-dist: ${rel} has no <nav class="site-nav"> element`);
+  const siteHeaderMatch = html.match(/<header\s+class="site-header"[^>]*>[\s\S]*?<\/header>/);
+  if (!siteHeaderMatch || !/<nav\s+class="site-nav"/.test(siteHeaderMatch[0])) {
+    problems.push(`check-dist: ${rel} has no <header class="site-header"> with a <nav class="site-nav"> element`);
   } else {
-    const currentAnchors = [...siteNavMatch[0].matchAll(/<a\b([^>]*)>/g)].filter(([, attrs]) =>
+    const currentAnchors = [...siteHeaderMatch[0].matchAll(/<a\b([^>]*)>/g)].filter(([, attrs]) =>
       /\baria-current="/.test(attrs),
     );
     const expected = expectedNavCurrent(rel);
     const expectedCount = expected ? 1 : 0;
     if (currentAnchors.length !== expectedCount) {
       problems.push(
-        `check-dist: ${rel} has ${currentAnchors.length} aria-current attribute(s) inside .site-nav, expected ${expectedCount}`,
+        `check-dist: ${rel} has ${currentAnchors.length} aria-current attribute(s) inside .site-header, expected ${expectedCount}`,
       );
     } else if (expected) {
       const attrs = currentAnchors[0][1];
@@ -508,12 +508,12 @@ function checkNavigationState(html, rel) {
       const valueMatch = attrs.match(/\baria-current="([^"]*)"/);
       if (!hrefMatch || hrefMatch[1] !== expected.href) {
         problems.push(
-          `check-dist: ${rel} carries aria-current on the anchor with href="${hrefMatch?.[1] ?? '(missing)'}" inside .site-nav, expected it on href="${expected.href}"`,
+          `check-dist: ${rel} carries aria-current on the anchor with href="${hrefMatch?.[1] ?? '(missing)'}" inside .site-header, expected it on href="${expected.href}"`,
         );
       }
       if (!valueMatch || valueMatch[1] !== expected.value) {
         problems.push(
-          `check-dist: ${rel} has aria-current="${valueMatch?.[1] ?? '(missing)'}" inside .site-nav, expected aria-current="${expected.value}"`,
+          `check-dist: ${rel} has aria-current="${valueMatch?.[1] ?? '(missing)'}" inside .site-header, expected aria-current="${expected.value}"`,
         );
       }
     }

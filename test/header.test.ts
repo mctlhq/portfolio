@@ -63,8 +63,9 @@ test('some .icon-toggle block declares border, border-radius and background, and
   );
 });
 
-test('T6: .icon-toggle resolves to exactly one min-block-size of 32px, .site-nav a and .site-footer a resolve to 44px', () => {
+test('T6: .icon-toggle resolves to exactly one min-block-size of 32px, .site-name, .site-nav a and .site-footer a resolve to 44px', () => {
   assert.deepEqual(minBlockSizes(siteCss, '.icon-toggle'), [32]);
+  assert.ok(minBlockSizes(siteCss, '.site-name').includes(44));
   assert.ok(minBlockSizes(siteCss, '.site-nav a').includes(44));
   assert.ok(minBlockSizes(siteCss, '.site-footer a').includes(44));
 });

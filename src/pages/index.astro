@@ -1,14 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 import Lang from '../i18n/Lang.astro';
-import Stat from '../components/Stat.astro';
 import Details from '../components/Details.astro';
 import { ui } from '../i18n/ui';
-import { snapshotDate, type Metrics } from '../lib/metrics';
-import raw from '../data/metrics.json';
 
-const metrics = raw as Metrics;
-const date = snapshotDate(metrics.generated_at);
 // Focus target for the primary CTA's href="#contact" (Q15 review follow-up):
 // same tabindex="-1" pattern Base.astro already uses on <main id="main"> to
 // make a fragment target focusable for keyboard/assistive-tech users. Kept
@@ -50,17 +45,6 @@ const contactFocusTabIndex = -1;
         </>
       ))}
     </div>
-  </section>
-
-  <section class="stats">
-    <Stat value={metrics.sources.github.repos} labelEn={ui.statRepositories.en} labelRu={ui.statRepositories.ru} />
-    <Stat value={metrics.sources.github.commits} labelEn={ui.statCommits.en} labelRu={ui.statCommits.ru} />
-    <Stat value={metrics.sources.github.releases} labelEn={ui.statReleases.en} labelRu={ui.statReleases.ru} />
-    <Stat value={metrics.sources.mctl.services} labelEn={ui.statServices.en} labelRu={ui.statServices.ru} />
-    <p class="stat-caption">
-      <Lang en={`${ui.statCaptionPrefix.en} ${date}`} ru={`${ui.statCaptionPrefix.ru} ${date}`} />
-    </p>
-    <p class="stat-attribution"><Lang en={ui.statAttribution.en} ru={ui.statAttribution.ru} /></p>
   </section>
 
   <Details summaryEn={ui.detailsRunSummary.en} summaryRu={ui.detailsRunSummary.ru} heading>

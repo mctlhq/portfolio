@@ -249,10 +249,10 @@ const STATES: State[] = ['normal', 'visited', 'hover', 'visited+hover'];
 
 const EXPECTED: Record<Base, Record<State, string>> = {
   'main a': {
-    normal: 'var(--accent)',
-    visited: 'var(--accent)',
-    hover: 'var(--accent-highlight)',
-    'visited+hover': 'var(--accent-highlight)',
+    normal: 'var(--surface-fg)',
+    visited: 'var(--surface-fg)',
+    hover: 'var(--surface-fg)',
+    'visited+hover': 'var(--surface-fg)',
   },
   '.cta': {
     normal: 'var(--surface-fg)',
